@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Car Rental</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo">🚗 Admin Panel</a>
+            <div class="nav-links">
+                <a href="{{ url_for('admin_rental_requests') }}">Rental Requests</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="admin-dashboard">
+        <div class="dashboard-header">
+            <h1>Admin Dashboard</h1>
+            <p>Manage car rental system</p>
+        </div>
+
+        <div class="dashboard-grid">
+            <a href="{{ url_for('admin_rental_requests') }}" class="dashboard-card">
+                <h3>Rental Requests</h3>
+                <p>View and manage customer rental requests</p>
+                <div class="card-icon">📋</div>
+            </a>
+            
+            <div class="dashboard-card">
+                <h3>Available Cars</h3>
+                <p>Manage car inventory</p>
+                <div class="card-icon">🚗</div>
+            </div>
+            
+            <div class="dashboard-card">
+                <h3>Users</h3>
+                <p>Manage user accounts</p>
+                <div class="card-icon">👥</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

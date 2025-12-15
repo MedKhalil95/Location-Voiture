@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rent {{ car.name }} - Car Rental</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .rental-car-image {
+            width: 100%;
+            max-width: 400px;
+            height: 250px;
+            object-fit: cover;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+        
+        .price-highlight {
+            font-size: 1.8em;
+            color: #28a745;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .form-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .date-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .date-inputs {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo"><i class="fas fa-car"></i> CarRental</a>
+            <div class="nav-links">
+                {% if session.user_id %}
+                    <span class="welcome-msg"><i class="fas fa-user"></i> {{ session.username }}</span>
+                    <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                {% else %}
+                    <a href="{{ url_for('login') }}"><i class="fas fa-sign-in-alt"></i> Login</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="rental-container">
+            <div class="rental-header">
+                <h1><i class="fas fa-car"></i> Rent {{ car.name }}</h1>
+                <p>Please fill in your details to complete the rental request</p>
+            </div>
+
+            <div class="rental-details">
+                <!-- Car Summary -->
+                <div class="car-summary">
+                    <img src="{{ car.image_url }}" 
+                         alt="{{ car.name }}" 
+                         class="rental-car-image"
+                         onerror="this.onerror=null; this.src='{{ url_for('static', filename='images/default-car.jpg') }}'">
+                    <div class="car-summary-info">
+                        <h3>{{ car.name }}</h3>
+                        <p>{{ car.description }}</p>
+                        <div class="price-display">
+                            <span class="price-label">Price per day:</span>
+                            <span class="price-value">${{ car.price_per_day }}</span>
+                        </div>
+                        <div class="features">
+                            <p><i class="fas fa-gas-pump"></i> Fuel Efficient</p>
+                            <p><i class="fas fa-user-friends"></i> 5 Seats</p>
+                            <p><i class="fas fa-snowflake"></i> Air Conditioning</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rental Form -->
+                <form id="rentalForm" class="rental-form">
+                    <input type="hidden" id="carId" value="{{ car.id }}">
+                    
+                    <!-- Rental Dates -->
+                    <div class="form-section">
+                        <h3><i class="fas fa-calendar-alt"></i> Rental Dates</h3>
+                        <div class="date-inputs">
+                            <div class="form-group">
+                                <label for="start_date">
+                                    <i class="fas fa-play-circle"></i> Start Date *
+                                </label>
+                                <input type="date" id="start_date" name="start_date" required 
+                                       min="{{ today }}">
+                                <small class="form-text">Select when you want to start the rental</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="end_date">
+                                    <i class="fas fa-stop-circle"></i> End Date *
+                                </label>
+                                <input type="date" id="end_date" name="end_date" required 
+                                       min="{{ today }}">
+                                <small class="form-text">Select when you want to return the car</small>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="pickup_location">
+                                <i class="fas fa-map-marker-alt"></i> Pickup Location *
+                            </label>
+                            <select id="pickup_location" name="pickup_location" required>
+                                <option value="">Select pickup location</option>
+                                <option value="Main Office - Downtown">Main Office - Downtown</option>
+                                <option value="Airport Branch">Airport Branch</option>
+                                <option value="City Center">City Center</option>
+                                <option value="North Station">North Station</option>
+                                <option value="Other">Other (please specify in address)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Personal Information -->
+                    <div class="form-section">
+                        <h3><i class="fas fa-user"></i> Personal Information</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customer_name">
+                                    <i class="fas fa-user-circle"></i> Full Name *
+                                </label>
+                                <input type="text" id="customer_name" name="customer_name" 
+                                       placeholder="Enter your full name" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="customer_phone">
+                                    <i class="fas fa-phone"></i> Phone Number *
+                                </label>
+                                <input type="tel" id="customer_phone" name="customer_phone" 
+                                       placeholder="Enter your phone number" 
+                                       pattern="[0-9]{10,}" 
+                                       title="Please enter a valid phone number (at least 10 digits)"
+                                       required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="customer_address">
+                                <i class="fas fa-home"></i> Address *
+                            </label>
+                            <textarea id="customer_address" name="customer_address" 
+                                      placeholder="Enter your complete address including city and postal code" 
+                                      rows="3" required></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Price Calculation -->
+                    <div class="form-section price-calculation">
+                        <h3><i class="fas fa-calculator"></i> Price Calculation</h3>
+                        <div class="price-breakdown">
+                            <div class="price-item">
+                                <span>Daily Rate:</span>
+                                <span id="dailyRate">${{ car.price_per_day }}</span>
+                            </div>
+                            <div class="price-item">
+                                <span>Number of Days:</span>
+                                <span id="daysCount">0</span>
+                            </div>
+                            <div class="price-item total">
+                                <span><strong>Total Amount:</strong></span>
+                                <span class="price-highlight" id="totalPrice">$0.00</span>
+                            </div>
+                        </div>
+                        <p class="note">
+                            <i class="fas fa-info-circle"></i>
+                            Note: Price includes basic insurance. Additional charges may apply for extra services.
+                        </p>
+                    </div>
+
+                    <!-- Message Container -->
+                    <div id="rentMessage" class="message-container"></div>
+
+                    <!-- Form Actions -->
+                    <div class="form-actions">
+                        <a href="/" class="btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Cars
+                        </a>
+                        <button type="submit" class="btn-primary" id="submitBtn">
+                            <i class="fas fa-paper-plane"></i> Submit Rental Request
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Get today's date in YYYY-MM-DD format
+        const today = "{{ today }}";
+        document.getElementById('start_date').min = today;
+        document.getElementById('end_date').min = today;
+        
+        // Update min end date when start date changes
+        document.getElementById('start_date').addEventListener('change', function() {
+            const endDateInput = document.getElementById('end_date');
+            endDateInput.min = this.value;
+            
+            // If end date is before new start date, reset it
+            if (endDateInput.value && endDateInput.value < this.value) {
+                endDateInput.value = this.value;
+            }
+            
+            calculatePrice();
+        });
+        
+        document.getElementById('end_date').addEventListener('change', calculatePrice);
+        
+        // Calculate price function
+        function calculatePrice() {
+            const startDate = document.getElementById('start_date').value;
+            const endDate = document.getElementById('end_date').value;
+            const dailyRate = {{ car.price_per_day }};
+            
+            if (startDate && endDate) {
+                const start = new Date(startDate);
+                const end = new Date(endDate);
+                
+                // Calculate days difference (including both start and end days)
+                const timeDiff = end.getTime() - start.getTime();
+                const days = Math.max(1, Math.ceil(timeDiff / (1000 * 3600 * 24)) + 1);
+                
+                document.getElementById('daysCount').textContent = days;
+                document.getElementById('totalPrice').textContent = `$${(days * dailyRate).toFixed(2)}`;
+            } else {
+                document.getElementById('daysCount').textContent = '0';
+                document.getElementById('totalPrice').textContent = '$0.00';
+            }
+        }
+        
+        // Handle form submission
+        document.getElementById('rentalForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submitBtn');
+            const originalText = submitBtn.innerHTML;
+            
+            // Disable submit button and show loading
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            
+            // Get form data
+            const formData = {
+                car_id: document.getElementById('carId').value,
+                start_date: document.getElementById('start_date').value,
+                end_date: document.getElementById('end_date').value,
+                customer_name: document.getElementById('customer_name').value,
+                customer_phone: document.getElementById('customer_phone').value,
+                customer_address: document.getElementById('customer_address').value,
+                pickup_location: document.getElementById('pickup_location').value
+            };
+            
+            // Validate required fields
+            for (const [key, value] of Object.entries(formData)) {
+                if (!value || value.trim() === '') {
+                    showMessage('rentMessage', `Please fill in the ${key.replace('_', ' ')} field.`, 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
+                    return;
+                }
+            }
+            
+            // Validate dates
+            const startDate = new Date(formData.start_date);
+            const endDate = new Date(formData.end_date);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            if (startDate < today) {
+                showMessage('rentMessage', 'Start date cannot be in the past.', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+                return;
+            }
+            
+            if (endDate < startDate) {
+                showMessage('rentMessage', 'End date must be after start date.', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/rent', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage('rentMessage', result.message, 'success');
+                    
+                    // Disable form
+                    document.getElementById('rentalForm').querySelectorAll('input, select, textarea, button').forEach(element => {
+                        element.disabled = true;
+                    });
+                    
+                    // Redirect to home page after 3 seconds
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 3000);
+                } else {
+                    showMessage('rentMessage', result.error, 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showMessage('rentMessage', 'Network error. Please check your connection and try again.', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }
+        });
+        
+        function showMessage(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            const icon = type === 'success' ? 'check-circle' : 
+                        type === 'error' ? 'exclamation-circle' : 'info-circle';
+            
+            element.innerHTML = `
+                <div class="alert alert-${type}">
+                    <i class="fas fa-${icon}"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            element.style.display = 'block';
+            
+            // Auto hide after 5 seconds if not error
+            if (type !== 'error') {
+                setTimeout(() => {
+                    element.style.display = 'none';
+                }, 5000);
+            }
+            
+            // Scroll to message
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        
+        // Initial price calculation
+        calculatePrice();
+        
+        // Add some additional styling
+        const style = document.createElement('style');
+        style.textContent = `
+            .welcome-msg {
+                color: white;
+                padding: 5px 10px;
+                background: rgba(255,255,255,0.2);
+                border-radius: 5px;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            
+            .features {
+                margin-top: 15px;
+                padding: 10px;
+                background: #f8f9fa;
+                border-radius: 5px;
+            }
+            
+            .features p {
+                margin: 5px 0;
+                color: #666;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            
+            .note {
+                margin-top: 15px;
+                padding: 10px;
+                background: #e7f3ff;
+                border-radius: 5px;
+                color: #0066cc;
+                display: flex;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            
+            .form-text {
+                display: block;
+                margin-top: 5px;
+                color: #6c757d;
+                font-size: 0.875em;
+            }
+            
+            select {
+                width: 100%;
+                padding: 12px 15px;
+                border: 2px solid #e0e0e0;
+                border-radius: 8px;
+                font-size: 16px;
+                background: white;
+            }
+            
+            select:focus {
+                outline: none;
+                border-color: #667eea;
+            }
+            
+            .btn-secondary {
+                background: #6c757d;
+                color: white;
+                padding: 12px 25px;
+                border-radius: 5px;
+                text-decoration: none;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                transition: background 0.3s;
+            }
+            
+            .btn-secondary:hover {
+                background: #5a6268;
+                color: white;
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>

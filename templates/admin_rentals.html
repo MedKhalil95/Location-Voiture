@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Rental Requests - Admin{% endblock %}
+
+{% block content %}
+<div class="admin-container">
+    <div class="admin-header">
+        <h1><i class="fas fa-clipboard-list"></i> Rental Requests</h1>
+        <p>Manage customer rental requests</p>
+    </div>
+
+    <div class="stats-cards">
+        <div class="stat-card pending">
+            <h3 id="pendingCount">0</h3>
+            <p>Pending Requests</p>
+            <i class="fas fa-clock"></i>
+        </div>
+        <div class="stat-card approved">
+            <h3 id="approvedCount">0</h3>
+            <p>Approved</p>
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-card rejected">
+            <h3 id="rejectedCount">0</h3>
+            <p>Rejected</p>
+            <i class="fas fa-times-circle"></i>
+        </div>
+    </div>
+
+    <div class="admin-section">
+        <div class="section-header">
+            <h2>Pending Rental Requests</h2>
+            <button onclick="refreshRequests()" class="btn-refresh">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+        
+        <div id="loadingRequests" class="loading">Loading rental requests...</div>
+        
+        <div class="requests-grid" id="requestsContainer">
+            <!-- Rental requests will be loaded here -->
+        </div>
+
+        <div id="noRequests" class="no-data" style="display: none;">
+            <i class="fas fa-clipboard-check fa-3x"></i>
+            <h3>No Pending Requests</h3>
+            <p>All rental requests have been processed</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin_rentals.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadPendingRentals();
+        // Refresh every 30 seconds
+        setInterval(loadPendingRentals, 30000);
+    });
+</script>
+{% endblock %}
