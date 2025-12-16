@@ -1,62 +1,117 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rental Requests - Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo"><i class="fas fa-user-shield"></i> Admin Panel</a>
+            <div class="nav-links">
+                <a href="{{ url_for('admin_dashboard') }}"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                <a href="{{ url_for('admin_rental_requests') }}" class="active"><i class="fas fa-clipboard-list"></i> Rental Requests</a>
+                <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+    </nav>
 
-{% block title %}Rental Requests - Admin{% endblock %}
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1><i class="fas fa-clipboard-list"></i> Rental Requests</h1>
+            <p>Manage customer rental requests and view customer information</p>
+        </div>
 
-{% block content %}
-<div class="admin-container">
-    <div class="admin-header">
-        <h1><i class="fas fa-clipboard-list"></i> Rental Requests</h1>
-        <p>Manage customer rental requests</p>
+        <div class="stats-grid">
+            <div class="stat-card pending">
+                <h3 id="pendingCount">0</h3>
+                <p>Pending Requests</p>
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="stat-card total">
+                <h3 id="totalRequests">0</h3>
+                <p>Total Requests</p>
+                <i class="fas fa-clipboard"></i>
+            </div>
+        </div>
+
+        <div class="requests-container">
+            <div class="requests-header">
+                <h2><i class="fas fa-clock"></i> Pending Requests</h2>
+                <div class="header-actions">
+                    <span id="pendingBadge" class="badge">0</span>
+                    <button onclick="refreshRequests()" class="btn btn-info">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+            
+            <div id="loadingRequests" class="loading">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading rental requests...</p>
+            </div>
+            
+            <div class="requests-list" id="requestsContainer">
+                <!-- Requests will be loaded here -->
+            </div>
+            
+            <div id="noRequests" class="no-data" style="display: none;">
+                <i class="fas fa-check-circle fa-3x"></i>
+                <h3>No Pending Requests</h3>
+                <p>All rental requests have been processed.</p>
+            </div>
+        </div>
     </div>
 
-    <div class="stats-cards">
-        <div class="stat-card pending">
-            <h3 id="pendingCount">0</h3>
-            <p>Pending Requests</p>
-            <i class="fas fa-clock"></i>
+    <!-- Action Modal -->
+    <div id="actionModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Process Request</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="actionNotes"><i class="fas fa-sticky-note"></i> Admin Notes (optional):</label>
+                    <textarea id="actionNotes" rows="4" 
+                              placeholder="Add any notes or instructions for this rental..." 
+                              class="form-control"></textarea>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-phone"></i> Call Customer:</label>
+                    <p id="customerPhoneDisplay" class="phone-number"></p>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button class="btn" id="confirmBtn" onclick="processRentalAction()">
+                    Process
+                </button>
+            </div>
         </div>
-        <div class="stat-card approved">
-            <h3 id="approvedCount">0</h3>
-            <p>Approved</p>
-            <i class="fas fa-check-circle"></i>
-        </div>
-        <div class="stat-card rejected">
-            <h3 id="rejectedCount">0</h3>
-            <p>Rejected</p>
-            <i class="fas fa-times-circle"></i>
+    </div>
+
+    <!-- Details Modal -->
+    <div id="detailsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="detailsModalTitle">Customer Details</h3>
+                <button class="close-btn" onclick="closeDetailsModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="detailsModalBody">
+                <!-- Details will be loaded here -->
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeDetailsModal()">Close</button>
+            </div>
         </div>
     </div>
 
-    <div class="admin-section">
-        <div class="section-header">
-            <h2>Pending Rental Requests</h2>
-            <button onclick="refreshRequests()" class="btn-refresh">
-                <i class="fas fa-sync-alt"></i> Refresh
-            </button>
-        </div>
-        
-        <div id="loadingRequests" class="loading">Loading rental requests...</div>
-        
-        <div class="requests-grid" id="requestsContainer">
-            <!-- Rental requests will be loaded here -->
-        </div>
-
-        <div id="noRequests" class="no-data" style="display: none;">
-            <i class="fas fa-clipboard-check fa-3x"></i>
-            <h3>No Pending Requests</h3>
-            <p>All rental requests have been processed</p>
-        </div>
-    </div>
-</div>
-{% endblock %}
-
-{% block scripts %}
-<script src="{{ url_for('static', filename='js/admin_rentals.js') }}"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        loadPendingRentals();
-        // Refresh every 30 seconds
-        setInterval(loadPendingRentals, 30000);
-    });
-</script>
-{% endblock %}
+    <script src="{{ url_for('static', filename='js/admin-rentals.js') }}"></script>
+</body>
+</html>

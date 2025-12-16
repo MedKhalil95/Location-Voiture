@@ -6,37 +6,6 @@
     <title>Car Rental - Find Your Perfect Ride</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        .car-image {
-            width: 100%;
-            height: 200px;
-            object-fit: cover;
-            border-radius: 8px 8px 0 0;
-            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-        }
-        
-        .car-image.error {
-            background: #f8f9fa;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #999;
-            font-size: 14px;
-        }
-        
-        .no-cars {
-            text-align: center;
-            padding: 60px 20px;
-            color: #666;
-            grid-column: 1 / -1;
-        }
-        
-        .no-cars i {
-            font-size: 3em;
-            margin-bottom: 20px;
-            color: #ccc;
-        }
-    </style>
 </head>
 <body>
     <nav class="navbar">
@@ -45,12 +14,16 @@
             <div class="nav-links">
                 {% if session.user_id %}
                     <span class="welcome-msg"><i class="fas fa-user"></i> {{ session.username }}</span>
+                    <a href="/my-rentals"><i class="fas fa-history"></i> My Rentals</a>
+                    {% if session.is_admin %}
+                        <a href="/admin/dashboard" class="admin-link"><i class="fas fa-user-shield"></i> Admin</a>
+                    {% endif %}
                     <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
                 {% else %}
                     <a href="{{ url_for('login') }}"><i class="fas fa-sign-in-alt"></i> Login</a>
                     <a href="{{ url_for('register') }}"><i class="fas fa-user-plus"></i> Register</a>
+                    <a href="{{ url_for('admin_login') }}" class="admin-link"><i class="fas fa-user-shield"></i> Admin</a>
                 {% endif %}
-                <a href="{{ url_for('admin_login') }}" class="admin-link"><i class="fas fa-user-shield"></i> Admin</a>
             </div>
         </div>
     </nav>
@@ -71,20 +44,19 @@
         </div>
 
         <div id="loading" class="loading">
-            <i class="fas fa-spinner fa-spin"></i> Loading available cars...
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading available cars...</p>
         </div>
+
+        <div id="errorMessage" class="hidden"></div>
     </div>
 
     <script>
-        // Default fallback image
-        const defaultImage = "{{ url_for('static', filename='images/default-car.jpg') }}";
-        
         // Handle image loading errors
         function handleImageError(img) {
             console.warn('Image failed to load:', img.src);
-            img.onerror = null; // Prevent infinite loop
-            img.src = defaultImage;
-            img.classList.add('error');
+            img.onerror = null;
+            img.src = '/static/images/default-car.jpg';
         }
         
         async function loadCars() {
@@ -102,9 +74,12 @@
                 const loading = document.getElementById('loading');
                 if (loading) {
                     loading.innerHTML = `
-                        <div class="error-message">
+                        <div class="alert alert-error">
                             <i class="fas fa-exclamation-triangle"></i>
                             <p>Failed to load cars. Please try again later.</p>
+                            <button onclick="loadCars()" class="btn btn-info mt-20">
+                                <i class="fas fa-sync-alt"></i> Retry
+                            </button>
                         </div>
                     `;
                 }
@@ -119,7 +94,7 @@
             
             if (!cars || cars.length === 0) {
                 container.innerHTML = `
-                    <div class="no-cars">
+                    <div class="no-data">
                         <i class="fas fa-car-crash"></i>
                         <h3>No Cars Available</h3>
                         <p>There are no cars available for rent at the moment. Please check back later.</p>
@@ -137,7 +112,7 @@
                              onerror="handleImageError(this)">
                         <div class="availability-badge ${car.available ? 'available' : 'unavailable'}">
                             <i class="fas fa-${car.available ? 'check-circle' : 'times-circle'}"></i>
-                            ${car.available ? 'Available' : 'Unavailable'}
+                            ${car.available ? 'Available' : 'Currently Rented'}
                         </div>
                     </div>
                     <div class="car-info">
@@ -149,11 +124,11 @@
                                 <span class="price-label">/day</span>
                             </div>
                             ${car.available ? `
-                                <a href="/rent/${car.id}" class="btn-rent">
+                                <a href="/rent/${car.id}" class="btn btn-primary btn-rent">
                                     <i class="fas fa-calendar-check"></i> Rent Now
                                 </a>
                             ` : `
-                                <button class="btn-disabled" disabled>
+                                <button class="btn btn-disabled" disabled>
                                     <i class="fas fa-times-circle"></i> Not Available
                                 </button>
                             `}
@@ -166,35 +141,8 @@
         // Load cars when page loads
         document.addEventListener('DOMContentLoaded', loadCars);
         
-        // Add some inline styles
-        const style = document.createElement('style');
-        style.textContent = `
-            .welcome-msg {
-                color: white;
-                padding: 5px 10px;
-                background: rgba(255,255,255,0.2);
-                border-radius: 5px;
-                display: flex;
-                align-items: center;
-                gap: 8px;
-            }
-            
-            .error-message {
-                text-align: center;
-                padding: 20px;
-                background: #f8d7da;
-                color: #721c24;
-                border-radius: 8px;
-                margin: 20px 0;
-            }
-            
-            .error-message i {
-                font-size: 2em;
-                margin-bottom: 10px;
-                display: block;
-            }
-        `;
-        document.head.appendChild(style);
+        // Auto-refresh cars every 60 seconds
+        setInterval(loadCars, 60000);
     </script>
 </body>
 </html>

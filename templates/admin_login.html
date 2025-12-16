@@ -5,55 +5,97 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - Car Rental</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
     <div class="auth-container">
         <div class="auth-card">
-            <h2>Admin Login</h2>
+            <div class="auth-header">
+                <h2><i class="fas fa-user-shield"></i> Admin Login</h2>
+                <p>Administrator access only</p>
+            </div>
+            
             <form id="adminLoginForm">
                 <div class="form-group">
-                    <label for="email">Admin Email</label>
-                    <input type="email" id="email" name="email" required>
+                    <label for="email"><i class="fas fa-envelope"></i> Admin Email</label>
+                    <input type="email" id="email" name="email" class="form-control" required 
+                           placeholder="Enter admin email">
                 </div>
                 <div class="form-group">
-                    <label for="password">Password</label>
-                    <input type="password" id="password" name="password" required>
+                    <label for="password"><i class="fas fa-lock"></i> Password</label>
+                    <input type="password" id="password" name="password" class="form-control" required 
+                           placeholder="Enter admin password">
                 </div>
-                <button type="submit" class="btn-primary">Login as Admin</button>
+                <button type="submit" class="btn btn-primary btn-block">
+                    <i class="fas fa-sign-in-alt"></i> Login as Admin
+                </button>
             </form>
-            <div id="loginMessage"></div>
+            
+            <div class="auth-footer">
+                <p>Regular user? <a href="{{ url_for('login') }}">Login here</a></p>
+            </div>
+            
+            <div id="loginMessage" class="message-container"></div>
         </div>
     </div>
 
     <script>
-        document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+        document.getElementById('adminLoginForm').addEventListener('submit', async function(e) {
             e.preventDefault();
+            
+            const submitBtn = this.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
             
             const formData = {
                 email: document.getElementById('email').value,
                 password: document.getElementById('password').value
             };
             
-            fetch('/admin/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Admin login successful!');
-                    window.location.href = '/admin/dashboard';
+            try {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Logging in...';
+                
+                const response = await fetch('/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showMessage('loginMessage', result.message || 'Admin login successful! Redirecting...', 'success');
+                    
+                    setTimeout(() => {
+                        window.location.href = '/admin/dashboard';
+                    }, 1500);
                 } else {
-                    document.getElementById('loginMessage').innerHTML = 
-                        `<div class="alert error">${data.error}</div>`;
+                    showMessage('loginMessage', result.error || 'Invalid admin credentials', 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
                 }
-            })
-            .catch(error => {
-                document.getElementById('loginMessage').innerHTML = 
-                    `<div class="alert error">An error occurred</div>`;
-            });
+            } catch (error) {
+                showMessage('loginMessage', 'Network error. Please try again.', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }
         });
+        
+        function showMessage(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+
+            const icon = type === 'success' ? 'check-circle' :
+                        type === 'error' ? 'exclamation-circle' : 'info-circle';
+
+            element.innerHTML = `
+                <div class="alert alert-${type}">
+                    <i class="fas fa-${icon}"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            element.style.display = 'block';
+        }
     </script>
 </body>
 </html>
