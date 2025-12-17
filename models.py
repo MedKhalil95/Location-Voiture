@@ -21,6 +21,7 @@ class Car(db.Model):
     available = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+# models.py - Update the customer_phone field
 class Rental(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
@@ -34,7 +35,7 @@ class Rental(db.Model):
     
     # Customer information fields
     customer_name = db.Column(db.String(100), nullable=False)
-    customer_phone = db.Column(db.String(20), nullable=False)
+    customer_phone = db.Column(db.String(8), nullable=False)  # Changed to 8 characters
     customer_address = db.Column(db.Text, nullable=False)
     pickup_location = db.Column(db.String(200), nullable=False)
     

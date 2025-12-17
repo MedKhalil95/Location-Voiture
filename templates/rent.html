@@ -104,16 +104,18 @@
                                 <input type="text" id="customer_name" name="customer_name" 
                                        class="form-control" placeholder="Enter your full name" required>
                             </div>
-                            <div class="form-group">
-                                <label for="customer_phone" class="required">
-                                    <i class="fas fa-phone"></i> Phone Number
-                                </label>
-                                <input type="tel" id="customer_phone" name="customer_phone" 
-                                       class="form-control" placeholder="Enter your phone number" 
-                                       pattern="[0-9]{10,}" 
-                                       title="Please enter a valid phone number (at least 10 digits)"
-                                       required>
-                            </div>
+                            <!-- In rent.html, update the phone input field -->
+                                <div class="form-group">
+                                    <label for="customer_phone" class="required">
+                                        <i class="fas fa-phone"></i> Phone Number
+                                    </label>
+                                    <input type="tel" id="customer_phone" name="customer_phone" 
+                                        class="form-control" placeholder="Enter your phone number (8 digits)" 
+                                        pattern="[0-9]{8}" 
+                                        title="Please enter a valid phone number (exactly 8 digits)"
+                                        required>
+                                    <small class="form-text">Enter exactly 8 digits (e.g., 12345678)</small>
+                                </div>
                         </div>
                         <div class="form-group">
                             <label for="customer_address" class="required">

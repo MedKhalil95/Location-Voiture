@@ -132,6 +132,9 @@ function displayRequests(requests) {
                     <button class="btn btn-info btn-sm" onclick="showCustomerDetails(${request.id})">
                         <i class="fas fa-eye"></i> View Details
                     </button>
+                    <button class="btn btn-warning btn-sm" onclick="deleteRentalRequest(${request.id})">
+                        <i class="fas fa-trash"></i> Delete
+                    </button>
                     <div class="action-buttons">
                         <button class="btn btn-success" onclick="showActionModal(${request.id}, 'approved', '${request.customer_phone}')">
                             <i class="fas fa-check"></i> Approve
@@ -146,6 +149,40 @@ function displayRequests(requests) {
     `).join('');
 }
 
+async function deleteRentalRequest(rentalId) {
+    if (!confirm('Are you sure you want to delete this rental request? This action cannot be undone.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/admin/rentals/${rentalId}`, {
+            method: 'DELETE'
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            showNotification('Rental request deleted successfully!', 'success');
+            
+            // Remove the request card with animation
+            const card = document.querySelector(`.request-card[data-rental-id="${rentalId}"]`);
+            if (card) {
+                card.style.opacity = '0.5';
+                setTimeout(() => card.remove(), 300);
+            }
+            
+            // Reload requests after delay
+            setTimeout(loadRequests, 500);
+        } else {
+            showNotification(result.error || 'Failed to delete rental request', 'error');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        showNotification('An error occurred while deleting the rental request', 'error');
+    }
+}
+
+// ... (rest of the existing admin_rentals.js code remains the same)
 function updateStats(requests) {
     document.getElementById('pendingCount').textContent = requests.length;
     document.getElementById('totalRequests').textContent = requests.length;

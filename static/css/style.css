@@ -1445,3 +1445,25 @@ select.form-control {
         padding: 0;
     }
 }
+/* Add to style.css */
+.form-control:valid {
+    border-color: #28a745;
+}
+
+.form-control:invalid {
+    border-color: #dc3545;
+}
+
+.phone-input-hint {
+    font-size: 0.85em;
+    color: #6c757d;
+    margin-top: 5px;
+}
+
+.phone-input-hint.valid {
+    color: #28a745;
+}
+
+.phone-input-hint.invalid {
+    color: #dc3545;
+}

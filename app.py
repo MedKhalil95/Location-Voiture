@@ -2,7 +2,7 @@
 from flask import Flask, render_template, jsonify, request, redirect, session, url_for
 from models import db, User, Car, Rental
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime, date, timedelta
+from datetime import datetime, date as date_type, timedelta
 import os
 
 # Initialize Flask app
@@ -30,28 +30,80 @@ def is_logged_in():
     """Check if user is logged in"""
     return 'user_id' in session
 
-def require_login():
-    """Redirect to login if not logged in"""
-    if not is_logged_in():
-        return redirect('/login')
-
-def require_admin():
-    """Redirect to admin login if not admin"""
-    if not is_admin():
-        return redirect('/admin/login')
-
-def check_car_availability(car_id):
-    """Check if car is available (not rented in current/future dates)"""
-    today = datetime.now().date()
+def check_car_availability_for_date(car_id, check_date):
+    """Check if car is available on a specific date"""
+    # Check if there are any approved rentals for this car on this date
+    overlapping_rentals = Rental.query.filter(
+        Rental.car_id == car_id,
+        Rental.status == 'approved',
+        Rental.start_date <= check_date,
+        Rental.end_date >= check_date
+    ).first()
     
-    # Check if there are any approved rentals for this car that are still active
-    active_rentals = Rental.query.filter(
+    return overlapping_rentals is None
+
+def check_car_availability_for_period(car_id, start_date, end_date):
+    """Check if car is available for a specific period"""
+    # Check if there are any approved rentals for this car that overlap with the requested period
+    overlapping_rentals = Rental.query.filter(
+        Rental.car_id == car_id,
+        Rental.status == 'approved',
+        Rental.start_date <= end_date,
+        Rental.end_date >= start_date
+    ).first()
+    
+    return overlapping_rentals is None
+
+def get_car_booked_dates(car_id):
+    """Get all booked dates for a car (approved rentals only)"""
+    booked_dates = []
+    
+    # Get all approved rentals for this car
+    approved_rentals = Rental.query.filter(
+        Rental.car_id == car_id,
+        Rental.status == 'approved'
+    ).all()
+    
+    for rental in approved_rentals:
+        # Generate all dates in the rental period
+        start = rental.start_date.date()
+        end = rental.end_date.date()
+        current = start
+        
+        while current <= end:
+            booked_dates.append(current.strftime('%Y-%m-%d'))
+            current += timedelta(days=1)
+    
+    return booked_dates
+
+def is_car_available_today(car_id):
+    """Check if car is available today"""
+    today = date_type.today()
+    return check_car_availability_for_date(car_id, today)
+
+def get_next_available_date(car_id):
+    """Get the next available date for a car (if currently booked)"""
+    today = date_type.today()
+    
+    # Get all approved rentals for this car
+    approved_rentals = Rental.query.filter(
         Rental.car_id == car_id,
         Rental.status == 'approved',
         Rental.end_date >= today
-    ).all()
+    ).order_by(Rental.end_date.asc()).all()
     
-    return len(active_rentals) == 0
+    if not approved_rentals:
+        return None
+    
+    # Find the first gap in bookings
+    current_date = today
+    for rental in approved_rentals:
+        if current_date < rental.start_date.date():
+            return current_date.strftime('%Y-%m-%d')
+        if current_date <= rental.end_date.date():
+            current_date = rental.end_date.date() + timedelta(days=1)
+    
+    return current_date.strftime('%Y-%m-%d')
 
 # Initialize database with sample data
 def init_database():
@@ -111,27 +163,28 @@ def init_database():
 @app.route('/')
 def index():
     """Public homepage - shows available cars only"""
-    return render_template('index.html', today=date.today().strftime('%Y-%m-%d'))
+    return render_template('index.html', today=date_type.today().strftime('%Y-%m-%d'))
 
 @app.route('/api/cars')
 def get_available_cars():
     """API to get all cars with real-time availability"""
-    if is_admin():
-        # Admin sees all cars
-        cars = Car.query.all()
-    else:
-        # Users only see available cars
-        cars = Car.query.all()
+    cars = Car.query.all()
     
     cars_data = []
     for car in cars:
-        # Check real-time availability
-        available = check_car_availability(car.id)
+        # Check if car is available TODAY
+        available_today = is_car_available_today(car.id)
         
-        # Update car availability in database if different
-        if car.available != available:
-            car.available = available
+        # Get all booked dates for this car
+        booked_dates = get_car_booked_dates(car.id)
+        
+        # Update car availability in database for today
+        if car.available != available_today:
+            car.available = available_today
             db.session.commit()
+        
+        # Get next available date
+        next_available = get_next_available_date(car.id) if booked_dates else None
         
         cars_data.append({
             'id': car.id,
@@ -139,9 +192,71 @@ def get_available_cars():
             'description': car.description,
             'price_per_day': car.price_per_day,
             'image_url': get_car_image_url(car.image_filename),
-            'available': available
+            'available': available_today,  # Available TODAY
+            'booked_dates': booked_dates,  # All booked dates
+            'next_available_date': next_available
         })
     return jsonify(cars_data)
+
+@app.route('/api/cars/<int:car_id>/availability')
+def check_car_availability_api(car_id):
+    """API to check car availability for specific dates"""
+    start_date_str = request.args.get('start_date')
+    end_date_str = request.args.get('end_date')
+    
+    if not start_date_str or not end_date_str:
+        return jsonify({'error': 'Start date and end date are required'}), 400
+    
+    try:
+        start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+        end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+        
+        if start_date > end_date:
+            return jsonify({'error': 'Start date must be before end date'}), 400
+        
+        # Check availability for the period
+        is_available = check_car_availability_for_period(car_id, start_date, end_date)
+        
+        # Get booked dates that conflict
+        booked_periods = []
+        if not is_available:
+            # Find which dates are booked
+            approved_rentals = Rental.query.filter(
+                Rental.car_id == car_id,
+                Rental.status == 'approved',
+                Rental.start_date <= end_date,
+                Rental.end_date >= start_date
+            ).all()
+            
+            for rental in approved_rentals:
+                booked_start = max(rental.start_date.date(), start_date)
+                booked_end = min(rental.end_date.date(), end_date)
+                booked_periods.append({
+                    'from': booked_start.strftime('%Y-%m-%d'),
+                    'to': booked_end.strftime('%Y-%m-%d')
+                })
+        
+        return jsonify({
+            'car_id': car_id,
+            'start_date': start_date_str,
+            'end_date': end_date_str,
+            'available': is_available,
+            'booked_periods': booked_periods,
+            'message': 'Car is available for these dates' if is_available else 'Car is booked for some or all of these dates'
+        })
+    except ValueError:
+        return jsonify({'error': 'Invalid date format. Use YYYY-MM-DD.'}), 400
+
+@app.route('/api/cars/<int:car_id>/booked-dates')
+def get_car_booked_dates_api(car_id):
+    """API to get all booked dates for a car"""
+    booked_dates = get_car_booked_dates(car_id)
+    
+    return jsonify({
+        'car_id': car_id,
+        'booked_dates': booked_dates,
+        'count': len(booked_dates)
+    })
 
 @app.route('/rent/<int:car_id>')
 def rent_car_page(car_id):
@@ -151,6 +266,15 @@ def rent_car_page(car_id):
     
     car = Car.query.get_or_404(car_id)
     
+    # Check availability for today
+    available_today = is_car_available_today(car.id)
+    
+    # Get booked dates
+    booked_dates = get_car_booked_dates(car.id)
+    
+    # Get next available date
+    next_available = get_next_available_date(car.id) if booked_dates else None
+    
     # Create car dict with image URL
     car_dict = {
         'id': car.id,
@@ -158,14 +282,17 @@ def rent_car_page(car_id):
         'description': car.description,
         'price_per_day': car.price_per_day,
         'image_url': get_car_image_url(car.image_filename),
-        'available': check_car_availability(car.id)
+        'available': available_today,
+        'booked_dates': booked_dates,
+        'next_available_date': next_available
     }
     
     # Check for rental_id in query parameters
     rental_id = request.args.get('rental_id')
     
-    return render_template('rent.html', car=car_dict, today=date.today().strftime('%Y-%m-%d'), rental_id=rental_id)
+    return render_template('rent.html', car=car_dict, today=date_type.today().strftime('%Y-%m-%d'), rental_id=rental_id)
 
+# app.py - Update the create_rental_request function
 @app.route('/api/rent', methods=['POST'])
 def create_rental_request():
     """Create a rental request (requires login)"""
@@ -191,10 +318,16 @@ def create_rental_request():
                 'error': f'Missing required fields: {", ".join(missing_fields)}'
             }), 400
         
+        # Validate phone number - exactly 8 digits
+        import re
+        phone_pattern = re.compile(r'^\d{8}$')
+        if not phone_pattern.match(str(data['customer_phone']).strip()):
+            return jsonify({'success': False, 'error': 'Phone number must be exactly 8 digits'}), 400
+        
         # Parse dates
         start_date = datetime.strptime(data['start_date'], '%Y-%m-%d')
         end_date = datetime.strptime(data['end_date'], '%Y-%m-%d')
-        current_date = datetime.now().date()
+        current_date = date_type.today()
         
         if start_date.date() < current_date:
             return jsonify({'success': False, 'error': 'Start date cannot be in the past'}), 400
@@ -211,15 +344,25 @@ def create_rental_request():
             return jsonify({'success': False, 'error': 'Car not found'}), 400
         
         # Check if car is available for the requested dates
-        overlapping_rentals = Rental.query.filter(
-            Rental.car_id == car.id,
-            Rental.status == 'approved',
-            Rental.start_date <= end_date,
-            Rental.end_date >= start_date
-        ).first()
+        is_available = check_car_availability_for_period(car.id, start_date.date(), end_date.date())
         
-        if overlapping_rentals:
-            return jsonify({'success': False, 'error': 'Car is not available for the selected dates'}), 400
+        if not is_available:
+            # Get conflicting bookings
+            conflicting_rentals = Rental.query.filter(
+                Rental.car_id == car.id,
+                Rental.status == 'approved',
+                Rental.start_date <= end_date,
+                Rental.end_date >= start_date
+            ).all()
+            
+            conflict_dates = []
+            for rental in conflicting_rentals:
+                conflict_dates.append(f"{rental.start_date.strftime('%Y-%m-%d')} to {rental.end_date.strftime('%Y-%m-%d')}")
+            
+            return jsonify({
+                'success': False, 
+                'error': f'Car is not available for the selected dates. Conflicting bookings: {", ".join(conflict_dates)}'
+            }), 400
         
         total_price = days * car.price_per_day
         
@@ -231,7 +374,7 @@ def create_rental_request():
             total_price=total_price,
             status='pending',
             customer_name=data['customer_name'],
-            customer_phone=data['customer_phone'],
+            customer_phone=str(data['customer_phone']).strip(),  # Store cleaned phone number
             customer_address=data['customer_address'],
             pickup_location=data['pickup_location']
         )
@@ -252,13 +395,12 @@ def create_rental_request():
         db.session.rollback()
         print(f"❌ Error creating rental: {str(e)}")
         return jsonify({'success': False, 'error': str(e)}), 500
-
 # =================== USER RENTAL MANAGEMENT ===================
 @app.route('/api/user/rentals')
 def get_user_rentals():
     """API for users to view their rental requests"""
     if not is_logged_in():
-        return jsonify({'error': 'Please login first'}), 401
+        return jsonify({'success': False, 'error': 'Please login first'}), 401
     
     rentals = Rental.query.filter_by(user_id=session['user_id']).order_by(Rental.created_at.desc()).all()
     rentals_data = []
@@ -267,6 +409,7 @@ def get_user_rentals():
         rentals_data.append({
             'id': rental.id,
             'car': rental.car.name,
+            'car_id': rental.car_id,
             'car_image': get_car_image_url(rental.car.image_filename),
             'start_date': rental.start_date.strftime('%Y-%m-%d'),
             'end_date': rental.end_date.strftime('%Y-%m-%d'),
@@ -277,22 +420,25 @@ def get_user_rentals():
             'customer_name': rental.customer_name,
             'customer_phone': rental.customer_phone,
             'pickup_location': rental.pickup_location,
-            'days': (rental.end_date.date() - rental.start_date.date()).days + 1
+            'days': (rental.end_date.date() - rental.start_date.date()).days + 1,
+            'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
+            'is_future': rental.start_date.date() > date_type.today(),
+            'is_past': rental.end_date.date() < date_type.today()
         })
     
     return jsonify(rentals_data)
 
-@app.route('/api/rental/<int:rental_id>')
-def get_rental_details(rental_id):
-    """Get specific rental details (for both user and admin)"""
+@app.route('/api/user/rental/<int:rental_id>')
+def get_user_rental_details(rental_id):
+    """Get specific rental details for user"""
     if not is_logged_in():
-        return jsonify({'error': 'Please login first'}), 401
+        return jsonify({'success': False, 'error': 'Please login first'}), 401
     
     rental = Rental.query.get_or_404(rental_id)
     
-    # Check if rental belongs to user or user is admin
-    if rental.user_id != session['user_id'] and not is_admin():
-        return jsonify({'error': 'Unauthorized'}), 403
+    # Check if rental belongs to user
+    if rental.user_id != session['user_id']:
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
     
     return jsonify({
         'id': rental.id,
@@ -308,7 +454,76 @@ def get_rental_details(rental_id):
         'customer_phone': rental.customer_phone,
         'pickup_location': rental.pickup_location,
         'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
-        'days': (rental.end_date.date() - rental.start_date.date()).days + 1
+        'days': (rental.end_date.date() - rental.start_date.date()).days + 1,
+        'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
+        'is_future': rental.start_date.date() > date_type.today(),
+        'is_past': rental.end_date.date() < date_type.today()
+    })
+
+@app.route('/api/user/rentals/<int:rental_id>', methods=['DELETE'])
+def user_cancel_rental(rental_id):
+    """API for users to cancel their rental requests"""
+    if not is_logged_in():
+        return jsonify({'success': False, 'error': 'Please login first'}), 401
+    
+    rental = Rental.query.get_or_404(rental_id)
+    
+    # Check if rental belongs to user
+    if rental.user_id != session['user_id']:
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
+    
+    # Check if rental can be cancelled
+    if rental.status == 'cancelled':
+        return jsonify({'success': False, 'error': 'Rental is already cancelled'}), 400
+    
+    if rental.status == 'rejected':
+        return jsonify({'success': False, 'error': 'Rental was already rejected'}), 400
+    
+    try:
+        # Mark as cancelled
+        rental.status = 'cancelled'
+        rental.admin_notes = rental.admin_notes + "\nCancelled by user" if rental.admin_notes else "Cancelled by user"
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True, 
+            'message': 'Rental request cancelled successfully!'
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/rental/<int:rental_id>')
+def get_rental_details(rental_id):
+    """Get specific rental details (for both user and admin)"""
+    if not is_logged_in():
+        return jsonify({'success': False, 'error': 'Please login first'}), 401
+    
+    rental = Rental.query.get_or_404(rental_id)
+    
+    # Check if rental belongs to user or user is admin
+    if rental.user_id != session['user_id'] and not is_admin():
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 403
+    
+    return jsonify({
+        'id': rental.id,
+        'car': rental.car.name,
+        'car_id': rental.car_id,
+        'car_image': get_car_image_url(rental.car.image_filename),
+        'start_date': rental.start_date.strftime('%Y-%m-%d'),
+        'end_date': rental.end_date.strftime('%Y-%m-%d'),
+        'total_price': rental.total_price,
+        'status': rental.status,
+        'admin_notes': rental.admin_notes,
+        'customer_name': rental.customer_name,
+        'customer_phone': rental.customer_phone,
+        'pickup_location': rental.pickup_location,
+        'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
+        'days': (rental.end_date.date() - rental.start_date.date()).days + 1,
+        'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
+        'is_future': rental.start_date.date() > date_type.today(),
+        'is_past': rental.end_date.date() < date_type.today()
     })
 
 @app.route('/my-rentals')
@@ -430,7 +645,7 @@ def admin_rental_requests():
 def get_pending_rentals_admin():
     """API to get pending rental requests for admin"""
     if not is_admin():
-        return jsonify({'error': 'Admin access required'}), 403
+        return jsonify({'success': False, 'error': 'Admin access required'}), 403
     
     rentals = Rental.query.filter_by(status='pending').order_by(Rental.created_at.desc()).all()
     rentals_data = []
@@ -441,6 +656,7 @@ def get_pending_rentals_admin():
             'user': rental.user.username,
             'user_email': rental.user.email,
             'car': rental.car.name,
+            'car_id': rental.car_id,
             'car_image': get_car_image_url(rental.car.image_filename),
             'start_date': rental.start_date.strftime('%Y-%m-%d'),
             'end_date': rental.end_date.strftime('%Y-%m-%d'),
@@ -452,7 +668,10 @@ def get_pending_rentals_admin():
             'customer_name': rental.customer_name,
             'customer_phone': rental.customer_phone,
             'customer_address': rental.customer_address,
-            'pickup_location': rental.pickup_location
+            'pickup_location': rental.pickup_location,
+            'is_future': rental.start_date.date() > date_type.today(),
+            'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
+            'is_past': rental.end_date.date() < date_type.today()
         })
     
     return jsonify(rentals_data)
@@ -461,7 +680,7 @@ def get_pending_rentals_admin():
 def get_all_rentals_admin():
     """API to get all rental requests for admin"""
     if not is_admin():
-        return jsonify({'error': 'Admin access required'}), 403
+        return jsonify({'success': False, 'error': 'Admin access required'}), 403
     
     rentals = Rental.query.order_by(Rental.created_at.desc()).all()
     rentals_data = []
@@ -471,6 +690,7 @@ def get_all_rentals_admin():
             'id': rental.id,
             'user': rental.user.username,
             'car': rental.car.name,
+            'car_id': rental.car_id,
             'start_date': rental.start_date.strftime('%Y-%m-%d'),
             'end_date': rental.end_date.strftime('%Y-%m-%d'),
             'total_price': rental.total_price,
@@ -479,7 +699,10 @@ def get_all_rentals_admin():
             'customer_name': rental.customer_name,
             'customer_phone': rental.customer_phone,
             'pickup_location': rental.pickup_location,
-            'admin_notes': rental.admin_notes
+            'admin_notes': rental.admin_notes,
+            'is_future': rental.start_date.date() > date_type.today(),
+            'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
+            'is_past': rental.end_date.date() < date_type.today()
         })
     
     return jsonify(rentals_data)
@@ -488,39 +711,39 @@ def get_all_rentals_admin():
 def update_rental_status_admin(rental_id):
     """API to approve/reject/cancel rental requests"""
     if not is_admin():
-        return jsonify({'error': 'Admin access required'}), 403
+        return jsonify({'success': False, 'error': 'Admin access required'}), 403
     
     rental = Rental.query.get_or_404(rental_id)
     data = request.get_json()
     
+    if 'status' not in data:
+        return jsonify({'success': False, 'error': 'Status is required'}), 400
+    
     try:
         old_status = rental.status
-        rental.status = data['status']
-        rental.admin_notes = data.get('notes', '')
+        new_status = data['status']
         
-        # Update car availability based on status
-        car = Car.query.get(rental.car_id)
-        today = datetime.now().date()
+        # Validate status transition
+        valid_statuses = ['approved', 'rejected', 'cancelled']
+        if new_status not in valid_statuses:
+            return jsonify({'success': False, 'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
         
-        if data['status'] == 'approved':
-            # Mark car as unavailable
-            car.available = False
-        elif data['status'] == 'rejected' or data['status'] == 'cancelled':
-            # If rejecting or cancelling an approved rental, make car available again
-            # Only if the rental period hasn't started yet or has ended
-            if old_status == 'approved' and (rental.end_date.date() < today):
-                car.available = True
+        rental.status = new_status
+        
+        # Add notes if provided
+        if 'notes' in data:
+            if rental.admin_notes:
+                rental.admin_notes += f"\n{data['notes']}"
+            else:
+                rental.admin_notes = data['notes']
         
         db.session.commit()
         
-        # Re-check availability for all cars
-        update_all_car_availability()
-        
         return jsonify({
             'success': True, 
-            'message': f'Rental request {data["status"]} successfully!',
-            'car_id': rental.car_id,
-            'car_available': car.available
+            'message': f'Rental request {new_status} successfully!',
+            'rental_id': rental.id,
+            'car_id': rental.car_id
         })
     except Exception as e:
         db.session.rollback()
@@ -530,21 +753,13 @@ def update_rental_status_admin(rental_id):
 def delete_rental_admin(rental_id):
     """API to delete a rental request (for cancellations)"""
     if not is_admin():
-        return jsonify({'error': 'Admin access required'}), 403
+        return jsonify({'success': False, 'error': 'Admin access required'}), 403
     
     rental = Rental.query.get_or_404(rental_id)
     
     try:
-        # If rental was approved, make car available again
-        if rental.status == 'approved':
-            car = Car.query.get(rental.car_id)
-            car.available = True
-        
         db.session.delete(rental)
         db.session.commit()
-        
-        # Re-check availability for all cars
-        update_all_car_availability()
         
         return jsonify({
             'success': True, 
@@ -554,37 +769,19 @@ def delete_rental_admin(rental_id):
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
 
-def update_all_car_availability():
-    """Update availability status for all cars based on active rentals"""
-    cars = Car.query.all()
-    today = datetime.now().date()
-    
-    for car in cars:
-        # Check for any approved rentals that are still active
-        active_rentals = Rental.query.filter(
-            Rental.car_id == car.id,
-            Rental.status == 'approved',
-            Rental.end_date >= today
-        ).first()
-        
-        # Car is available if no active approved rentals
-        car.available = active_rentals is None
-    
-    db.session.commit()
-
 # =================== ERROR HANDLERS ===================
 @app.errorhandler(404)
 def not_found_error(error):
-    return jsonify({'error': 'Not found'}), 404
+    return jsonify({'success': False, 'error': 'Not found'}), 404
 
 @app.errorhandler(500)
 def internal_error(error):
     db.session.rollback()
-    return jsonify({'error': 'Internal server error'}), 500
+    return jsonify({'success': False, 'error': 'Internal server error'}), 500
 
 @app.errorhandler(403)
 def forbidden_error(error):
-    return jsonify({'error': 'Forbidden'}), 403
+    return jsonify({'success': False, 'error': 'Forbidden'}), 403
 
 # =================== MAIN ===================
 if __name__ == '__main__':
@@ -600,5 +797,6 @@ if __name__ == '__main__':
     print("🌐 Server will run at: http://localhost:5000")
     print("🔑 Admin login: admin@example.com / admin123")
     print("👤 User login: user@example.com / user123")
+    print("📅 Car availability is now properly date-based!")
     
     app.run(debug=True, port=5000, host='0.0.0.0')

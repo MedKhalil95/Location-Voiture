@@ -1,89 +1,10 @@
-// static/js/rent.js
+// static/js/rent.js - Complete updated version
 let rentalManager;
 
 function handleImageError(img) {
     console.warn('Image failed to load:', img.src);
     img.onerror = null;
     img.src = '/static/images/default-car.jpg';
-}
-
-async function loadCars() {
-    try {
-        const response = await fetch('/api/cars');
-        if (!response.ok) {
-            throw new Error(`Failed to load cars: ${response.status}`);
-        }
-        
-        const cars = await response.json();
-        displayCars(cars);
-        
-    } catch (error) {
-        console.error('Error loading cars:', error);
-        const loading = document.getElementById('loading');
-        if (loading) {
-            loading.innerHTML = `
-                <div class="alert alert-error">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <p>Failed to load cars. Please try again later.</p>
-                    <button onclick="loadCars()" class="btn btn-info mt-20">
-                        <i class="fas fa-sync-alt"></i> Retry
-                    </button>
-                </div>
-            `;
-        }
-    }
-}
-
-function displayCars(cars) {
-    const container = document.getElementById('carsContainer');
-    const loading = document.getElementById('loading');
-    
-    if (loading) loading.style.display = 'none';
-    
-    if (!cars || cars.length === 0) {
-        container.innerHTML = `
-            <div class="no-data">
-                <i class="fas fa-car-crash"></i>
-                <h3>No Cars Available</h3>
-                <p>There are no cars available for rent at the moment. Please check back later.</p>
-            </div>
-        `;
-        return;
-    }
-    
-    container.innerHTML = cars.map(car => `
-        <div class="car-card">
-            <div class="car-card-header">
-                <img src="${car.image_url}" 
-                     alt="${car.name}" 
-                     class="car-image"
-                     onerror="handleImageError(this)">
-                <div class="availability-badge ${car.available ? 'available' : 'unavailable'}">
-                    <i class="fas fa-${car.available ? 'check-circle' : 'times-circle'}"></i>
-                    ${car.available ? 'Available' : 'Currently Rented'}
-                </div>
-            </div>
-            <div class="car-info">
-                <h3>${car.name}</h3>
-                <p class="car-description">${car.description}</p>
-                <div class="car-footer">
-                    <div class="price">
-                        $${car.price_per_day}
-                        <span class="price-label">/day</span>
-                    </div>
-                    ${car.available ? `
-                        <a href="/rent/${car.id}" class="btn btn-primary btn-rent">
-                            <i class="fas fa-calendar-check"></i> Rent Now
-                        </a>
-                    ` : `
-                        <button class="btn btn-disabled" disabled>
-                            <i class="fas fa-times-circle"></i> Not Available
-                        </button>
-                    `}
-                </div>
-            </div>
-        </div>
-    `).join('');
 }
 
 // Price calculation function
@@ -111,6 +32,80 @@ function calculatePrice() {
     }
 }
 
+// Phone input formatting
+function setupPhoneInputFormatting() {
+    const phoneInput = document.getElementById('customer_phone');
+    const phoneHint = document.querySelector('.form-text[for="customer_phone"]');
+    
+    if (!phoneInput) return;
+    
+    phoneInput.addEventListener('input', function(e) {
+        // Remove all non-digit characters
+        let value = this.value.replace(/\D/g, '');
+        
+        // Limit to 8 digits
+        if (value.length > 8) {
+            value = value.substring(0, 8);
+        }
+        
+        this.value = value;
+        
+        // Update hint text
+        if (phoneHint) {
+            const remaining = 8 - value.length;
+            if (remaining > 0) {
+                phoneHint.textContent = `${remaining} digit(s) remaining`;
+                phoneHint.className = 'form-text text-warning';
+            } else if (remaining === 0) {
+                phoneHint.textContent = '✓ Phone number is valid (8 digits)';
+                phoneHint.className = 'form-text text-success';
+            } else {
+                phoneHint.textContent = 'Enter exactly 8 digits (e.g., 12345678)';
+                phoneHint.className = 'form-text';
+            }
+        }
+        
+        // Add visual feedback
+        if (value.length === 8) {
+            this.classList.add('is-valid');
+            this.classList.remove('is-invalid');
+        } else if (value.length > 0) {
+            this.classList.add('is-invalid');
+            this.classList.remove('is-valid');
+        } else {
+            this.classList.remove('is-valid', 'is-invalid');
+        }
+    });
+    
+    // Validate on blur
+    phoneInput.addEventListener('blur', function() {
+        if (this.value.length === 8) {
+            this.classList.add('is-valid');
+            this.classList.remove('is-invalid');
+        } else if (this.value.length > 0) {
+            this.classList.add('is-invalid');
+            this.classList.remove('is-valid');
+        }
+    });
+}
+
+// Check car availability for selected dates
+async function checkCarAvailability(startDate, endDate) {
+    const carId = window.carId;
+    if (!carId || !startDate || !endDate) return {available: true, conflicts: []};
+    
+    try {
+        const response = await fetch(`/api/cars/${carId}/availability?start_date=${startDate}&end_date=${endDate}`);
+        if (response.ok) {
+            return await response.json();
+        }
+        return {available: true, conflicts: []};
+    } catch (error) {
+        console.error('Error checking availability:', error);
+        return {available: true, conflicts: []};
+    }
+}
+
 // Initialize rental page
 document.addEventListener('DOMContentLoaded', function() {
     // Set today's date in YYYY-MM-DD format
@@ -133,6 +128,9 @@ document.addEventListener('DOMContentLoaded', function() {
         endDateInput.addEventListener('change', calculatePrice);
     }
     
+    // Setup phone input formatting
+    setupPhoneInputFormatting();
+    
     // Initialize rental manager
     rentalManager = {
         rentalId: window.rentalId || null,
@@ -143,6 +141,9 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             this.loadRentalHistory();
             this.setupFormSubmission();
+            
+            // Initial price calculation
+            calculatePrice();
         },
         
         async showRentalStatus(rentalId) {
@@ -163,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 
             } catch (error) {
                 console.error('Error loading rental status:', error);
-                this.showMessage('rentMessage', 'Failed to load rental status', 'error');
+                this.showMessage('rentMessage', 'Failed to load rental status. Please try again.', 'error');
             }
         },
         
@@ -172,11 +173,26 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!statusCard) return;
 
             const statusClass = `status-${rental.status}`;
+            const today = new Date();
+            const startDate = new Date(rental.start_date);
+            const endDate = new Date(rental.end_date);
+            
+            // Determine rental status text
+            let statusText = rental.status.toUpperCase();
+            if (rental.status === 'approved') {
+                if (today < startDate) {
+                    statusText = 'APPROVED (Future Rental)';
+                } else if (today > endDate) {
+                    statusText = 'APPROVED (Completed)';
+                } else {
+                    statusText = 'APPROVED (Active)';
+                }
+            }
             
             statusCard.innerHTML = `
                 <div class="status-header ${statusClass}">
                     <h4><i class="fas fa-receipt"></i> Rental Request #${rental.id}</h4>
-                    <span class="status-badge ${statusClass}">${rental.status.toUpperCase()}</span>
+                    <span class="status-badge ${statusClass}">${statusText}</span>
                 </div>
                 <div class="status-body">
                     <div class="status-item">
@@ -191,6 +207,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div>
                             <strong>Rental Period:</strong>
                             <span>${rental.start_date} to ${rental.end_date} (${rental.days} days)</span>
+                            ${today < startDate ? '<br><small class="text-info">⏳ Future rental - car is still available until ' + rental.start_date + '</small>' : ''}
+                            ${today > endDate ? '<br><small class="text-success">✅ Rental completed</small>' : ''}
+                            ${today >= startDate && today <= endDate ? '<br><small class="text-warning">🚗 Currently active rental</small>' : ''}
                         </div>
                     </div>
                     <div class="status-item">
@@ -198,6 +217,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         <div>
                             <strong>Total Amount:</strong>
                             <span>$${rental.total_price}</span>
+                        </div>
+                    </div>
+                    <div class="status-item">
+                        <i class="fas fa-phone"></i>
+                        <div>
+                            <strong>Phone Number:</strong>
+                            <span>${rental.customer_phone}</span>
                         </div>
                     </div>
                     <div class="status-item">
@@ -218,6 +244,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     <button onclick="window.location.href='/'" class="btn btn-secondary">
                         <i class="fas fa-home"></i> Back to Home
                     </button>
+                    ${(rental.status === 'pending' || rental.status === 'approved') ? `
+                        <button onclick="rentalManager.cancelRental()" class="btn btn-danger">
+                            <i class="fas fa-times"></i> Cancel Rental
+                        </button>
+                    ` : ''}
                     ${rental.status === 'pending' ? `
                         <button onclick="rentalManager.refreshStatus()" class="btn btn-info">
                             <i class="fas fa-sync-alt"></i> Refresh Status
@@ -233,12 +264,20 @@ document.addEventListener('DOMContentLoaded', function() {
         async loadRentalHistory() {
             try {
                 const response = await fetch('/api/user/rentals');
-                if (!response.ok) throw new Error('Failed to load rental history');
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        // Not logged in - redirect to login
+                        window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+                        return;
+                    }
+                    throw new Error('Failed to load rental history');
+                }
                 
                 const rentals = await response.json();
                 this.displayRentalHistory(rentals);
             } catch (error) {
                 console.error('Error loading rental history:', error);
+                this.displayRentalHistory([]);
             }
         },
         
@@ -251,20 +290,38 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            container.innerHTML = rentals.map(rental => `
+            container.innerHTML = rentals.map(rental => {
+                const today = new Date();
+                const startDate = new Date(rental.start_date);
+                const endDate = new Date(rental.end_date);
+                
+                let statusBadge = rental.status.toUpperCase();
+                if (rental.status === 'approved') {
+                    if (today < startDate) {
+                        statusBadge = 'APPROVED (Future)';
+                    } else if (today > endDate) {
+                        statusBadge = 'APPROVED (Completed)';
+                    } else {
+                        statusBadge = 'APPROVED (Active)';
+                    }
+                }
+                
+                return `
                 <div class="rental-history-item" onclick="rentalManager.viewRental(${rental.id})">
                     <div class="rental-history-header">
                         <span class="rental-id">#${rental.id}</span>
-                        <span class="status-badge status-${rental.status}">${rental.status}</span>
+                        <span class="status-badge status-${rental.status}">${statusBadge}</span>
                     </div>
                     <div class="rental-history-body">
                         <p><strong>${rental.car}</strong></p>
                         <p><i class="far fa-calendar"></i> ${rental.start_date} to ${rental.end_date}</p>
+                        <p><i class="fas fa-phone"></i> ${rental.customer_phone}</p>
                         <p class="price">$${rental.total_price}</p>
                     </div>
                     ${rental.admin_notes ? '<i class="fas fa-comment has-message" title="Has admin message"></i>' : ''}
                 </div>
-            `).join('');
+                `;
+            }).join('');
         },
         
         viewRental: function(rentalId) {
@@ -275,6 +332,37 @@ document.addEventListener('DOMContentLoaded', function() {
             if (this.rentalId) {
                 this.showRentalStatus(this.rentalId);
                 this.showMessage('rentMessage', 'Status refreshed', 'success');
+            }
+        },
+        
+        async cancelRental() {
+            if (!this.rentalId) return;
+            
+            if (!confirm('Are you sure you want to cancel this rental request?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/user/rentals/${this.rentalId}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    this.showMessage('rentMessage', 'Rental cancelled successfully!', 'success');
+                    
+                    // Update the status display
+                    setTimeout(() => {
+                        this.showRentalStatus(this.rentalId);
+                    }, 1000);
+                    
+                } else {
+                    this.showMessage('rentMessage', result.error || 'Failed to cancel rental', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                this.showMessage('rentMessage', 'An error occurred while cancelling the rental', 'error');
             }
         },
         
@@ -305,6 +393,41 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     console.log('Submitting rental data:', data);
                     
+                    // Validate dates
+                    const startDate = new Date(data.start_date);
+                    const endDate = new Date(data.end_date);
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    
+                    if (startDate < today) {
+                        throw new Error('Start date cannot be in the past');
+                    }
+                    
+                    if (startDate > endDate) {
+                        throw new Error('End date must be after start date');
+                    }
+                    
+                    // Validate phone number - EXACTLY 8 digits
+                    if (data.customer_phone) {
+                        const phoneDigits = data.customer_phone.replace(/\D/g, '');
+                        if (phoneDigits.length !== 8) {
+                            throw new Error('Please enter exactly 8 digits for phone number');
+                        }
+                        // Update data with cleaned phone number
+                        data.customer_phone = phoneDigits;
+                    }
+                    
+                    // Check car availability for selected dates
+                    const availabilityResult = await checkCarAvailability(data.start_date, data.end_date);
+                    if (!availabilityResult.available) {
+                        let errorMsg = 'Car is not available for the selected dates.';
+                        if (availabilityResult.booked_periods && availabilityResult.booked_periods.length > 0) {
+                            const conflicts = availabilityResult.booked_periods.map(p => `${p.from} to ${p.to}`).join(', ');
+                            errorMsg += ` Conflicting bookings: ${conflicts}`;
+                        }
+                        throw new Error(errorMsg);
+                    }
+                    
                     // Submit rental request
                     const response = await fetch('/api/rent', {
                         method: 'POST',
@@ -330,7 +453,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 } catch (error) {
                     console.error('Error:', error);
-                    this.showMessage('rentMessage', 'Network error. Please try again.', 'error');
+                    this.showMessage('rentMessage', error.message || 'Network error. Please try again.', 'error');
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = originalText;
                 }
@@ -364,7 +487,4 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Initialize
     rentalManager.init();
-    
-    // Initial price calculation
-    calculatePrice();
 });
