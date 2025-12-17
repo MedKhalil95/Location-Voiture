@@ -223,7 +223,7 @@ class RentalStatusManager {
                 <div class="rental-history-body">
                     <p><strong>${rental.car}</strong></p>
                     <p><i class="far fa-calendar"></i> ${rental.start_date} to ${rental.end_date}</p>
-                    <p class="price">$${rental.total_price}</p>
+                    <p class="price">tnd${rental.total_price}</p>
                 </div>
                 ${rental.admin_notes ? '<i class="fas fa-comment has-message" title="Has admin message"></i>' : ''}
             </div>
@@ -296,7 +296,7 @@ class RentalStatusManager {
     setupDateValidation() {
         const startDate = document.getElementById('start_date');
         const endDate = document.getElementById('end_date');
-        const dailyRate = document.querySelector('.price-value')?.textContent?.replace('$', '') || 0;
+        const dailyRate = document.querySelector('.price-value')?.textContent?.replace('tnd', '') || 0;
 
         if (startDate && endDate) {
             // Set minimum dates
@@ -319,7 +319,7 @@ class RentalStatusManager {
     calculatePrice() {
         const startDate = document.getElementById('start_date')?.value;
         const endDate = document.getElementById('end_date')?.value;
-        const dailyRate = parseFloat(document.querySelector('.price-value')?.textContent?.replace('$', '') || 0);
+        const dailyRate = parseFloat(document.querySelector('.price-value')?.textContent?.replace('tnd', '') || 0);
 
         if (startDate && endDate && dailyRate) {
             const start = new Date(startDate);
@@ -331,7 +331,7 @@ class RentalStatusManager {
             const daysCountElement = document.getElementById('daysCount');
 
             if (totalPriceElement) {
-                totalPriceElement.textContent = `$${totalPrice.toFixed(2)}`;
+                totalPriceElement.textContent = `tnd${totalPrice.toFixed(2)}`;
             }
 
             if (daysCountElement) {
@@ -415,7 +415,7 @@ class AdminRentalManager {
                             <div>
                                 <h5>${request.car}</h5>
                                 <p><i class="far fa-calendar"></i> ${request.start_date} to ${request.end_date} (${request.days} days)</p>
-                                <p><i class="fas fa-dollar-sign"></i> Total: $${request.total_price}</p>
+                                <p><i class="fas fa-dollar-sign"></i> Total: tnd${request.total_price}</p>
                             </div>
                         </div>
                     </div>

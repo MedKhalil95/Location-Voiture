@@ -1,0 +1,255 @@
+<script>
+    let statusChart, revenueChart, registrationsChart;
+    let statsData = {};
+    
+    async function loadStatistics() {
+        try {
+            showLoading(true);
+            const response = await fetch('/api/admin/stats');
+            if (!response.ok) throw new Error('Failed to load statistics');
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                statsData = result.stats;
+                updateDashboardStats(statsData);
+                createCharts(statsData);
+                updatePopularCars(statsData.popular_cars || []);
+            } else {
+                throw new Error(result.error || 'Failed to load statistics');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showNotification(`Failed to load statistics: ${error.message}`, 'error');
+            
+            // Initialize with empty data to prevent errors
+            statsData = {
+                total_users: 0,
+                total_cars: 0,
+                total_rentals: 0,
+                active_rentals: 0,
+                recent_rentals: 0,
+                pending_rentals: 0,
+                approved_rentals: 0,
+                rejected_rentals: 0,
+                cancelled_rentals: 0,
+                completed_rentals: 0,
+                total_revenue: 0,
+                avg_rental_days: 0,
+                popular_cars: [],
+                monthly_revenue: [],
+                monthly_registrations: []
+            };
+            
+            updateDashboardStats(statsData);
+            createCharts(statsData);
+            updatePopularCars([]);
+        } finally {
+            showLoading(false);
+        }
+    }
+    
+    function showLoading(show) {
+        if (show) {
+            document.body.style.cursor = 'wait';
+        } else {
+            document.body.style.cursor = 'default';
+        }
+    }
+    
+    function updateDashboardStats(stats) {
+        document.getElementById('totalUsers').textContent = stats.total_users;
+        document.getElementById('totalCars').textContent = stats.total_cars;
+        document.getElementById('totalRentals').textContent = stats.total_rentals;
+        document.getElementById('totalRevenue').textContent = `$${stats.total_revenue.toLocaleString()}`;
+        
+        document.getElementById('activeRentals').textContent = stats.active_rentals;
+        document.getElementById('recentRentals').textContent = stats.recent_rentals;
+        document.getElementById('pendingRentals').textContent = stats.pending_rentals;
+        document.getElementById('approvedRentals').textContent = stats.approved_rentals;
+        document.getElementById('completedRentals').textContent = stats.completed_rentals;
+        document.getElementById('rejectedRentals').textContent = stats.rejected_rentals;
+        document.getElementById('cancelledRentals').textContent = stats.cancelled_rentals;
+        document.getElementById('avgRentalDays').textContent = `${stats.avg_rental_days || 0} days`;
+    }
+    
+    function updatePopularCars(popularCars) {
+        const container = document.getElementById('popularCarsList');
+        if (!container) return;
+        
+        if (!popularCars || popularCars.length === 0) {
+            container.innerHTML = `
+                <div class="no-data" style="padding: 20px; text-align: center;">
+                    <i class="fas fa-car fa-2x"></i>
+                    <p>No rental data available yet</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = popularCars.map((car, index) => `
+            <div class="car-stat-item">
+                <div class="car-stat-info">
+                    <h5>${index + 1}. ${car.car || 'Unknown Car'}</h5>
+                    <p>Revenue: $${(car.revenue || 0).toLocaleString()}</p>
+                </div>
+                <div class="car-stat-count">${car.count || 0} rentals</div>
+            </div>
+        `).join('');
+    }
+    
+    function createCharts(stats) {
+        // Destroy existing charts
+        if (statusChart) statusChart.destroy();
+        if (revenueChart) revenueChart.destroy();
+        if (registrationsChart) registrationsChart.destroy();
+        
+        // Status Distribution Chart
+        const statusCtx = document.getElementById('statusChart');
+        if (statusCtx) {
+            statusChart = new Chart(statusCtx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pending', 'Approved', 'Completed', 'Rejected', 'Cancelled'],
+                    datasets: [{
+                        data: [
+                            stats.pending_rentals || 0,
+                            stats.approved_rentals || 0,
+                            stats.completed_rentals || 0,
+                            stats.rejected_rentals || 0,
+                            stats.cancelled_rentals || 0
+                        ],
+                        backgroundColor: [
+                            '#ffc107',
+                            '#28a745',
+                            '#20c997',
+                            '#dc3545',
+                            '#6c757d'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Revenue Chart
+        const revenueCtx = document.getElementById('revenueChart');
+        if (revenueCtx) {
+            const monthlyRevenue = stats.monthly_revenue || [];
+            revenueChart = new Chart(revenueCtx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: monthlyRevenue.map(m => m.month).reverse(),
+                    datasets: [{
+                        label: 'Revenue ($)',
+                        data: monthlyRevenue.map(m => m.revenue || 0).reverse(),
+                        backgroundColor: 'rgba(40, 167, 69, 0.7)',
+                        borderColor: 'rgba(40, 167, 69, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Registrations Chart
+        const registrationsCtx = document.getElementById('registrationsChart');
+        if (registrationsCtx) {
+            const monthlyRegistrations = stats.monthly_registrations || [];
+            registrationsChart = new Chart(registrationsCtx.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: monthlyRegistrations.map(m => m.month).reverse(),
+                    datasets: [{
+                        label: 'New Users',
+                        data: monthlyRegistrations.map(m => m.registrations || 0).reverse(),
+                        borderColor: '#007bff',
+                        backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+    }
+    
+    function exportReport() {
+        showNotification('Export feature coming soon!', 'info');
+    }
+    
+    function generatePDFReport() {
+        showNotification('PDF report generation coming soon!', 'info');
+    }
+    
+    function refreshStats() {
+        loadStatistics();
+        showNotification('Statistics refreshed!', 'info');
+    }
+    
+    function showNotification(message, type) {
+        // Remove existing notifications
+        document.querySelectorAll('.notification').forEach(n => n.remove());
+        
+        const notification = document.createElement('div');
+        notification.className = `alert alert-${type} notification`;
+        notification.innerHTML = `
+            <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+            <span>${message}</span>
+            <button class="close-btn" onclick="this.parentElement.remove()">&times;</button>
+        `;
+        
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 3000;
+            min-width: 300px;
+            animation: slideIn 0.3s ease;
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.remove();
+            }
+        }, 5000);
+    }
+    
+    document.addEventListener('DOMContentLoaded', loadStatistics);
+    
+    // Auto-refresh every 5 minutes
+    setInterval(loadStatistics, 300000);
+</script>

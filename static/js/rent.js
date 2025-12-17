@@ -11,7 +11,7 @@ function handleImageError(img) {
 function calculatePrice() {
     const startDate = document.getElementById('start_date')?.value;
     const endDate = document.getElementById('end_date')?.value;
-    const dailyRate = parseFloat(document.querySelector('.price-value')?.textContent?.replace('$', '') || 0);
+    const dailyRate = parseFloat(document.querySelector('.price-value')?.textContent?.replace('tnd', '') || 0);
     
     if (startDate && endDate && dailyRate) {
         const start = new Date(startDate);
@@ -23,7 +23,7 @@ function calculatePrice() {
         const daysCountElement = document.getElementById('daysCount');
         
         if (totalPriceElement) {
-            totalPriceElement.textContent = `$${totalPrice.toFixed(2)}`;
+            totalPriceElement.textContent = `tnd${totalPrice.toFixed(2)}`;
         }
         
         if (daysCountElement) {
@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <i class="fas fa-dollar-sign"></i>
                         <div>
                             <strong>Total Amount:</strong>
-                            <span>$${rental.total_price}</span>
+                            <span>tnd${rental.total_price}</span>
                         </div>
                     </div>
                     <div class="status-item">
@@ -316,7 +316,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <p><strong>${rental.car}</strong></p>
                         <p><i class="far fa-calendar"></i> ${rental.start_date} to ${rental.end_date}</p>
                         <p><i class="fas fa-phone"></i> ${rental.customer_phone}</p>
-                        <p class="price">$${rental.total_price}</p>
+                        <p class="price">tnd${rental.total_price}</p>
                     </div>
                     ${rental.admin_notes ? '<i class="fas fa-comment has-message" title="Has admin message"></i>' : ''}
                 </div>

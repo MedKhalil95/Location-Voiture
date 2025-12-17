@@ -24,28 +24,28 @@ def reset_database():
             Car(
                 name='Ford Focus', 
                 description='Compact and fuel-efficient sedan, perfect for city driving with excellent handling and modern features.', 
-                price_per_day=45, 
+                price_per_day=100, 
                 image_filename='focus.jpg',
                 available=True
             ),
             Car(
                 name='Suzuki Celerio', 
                 description='Small and economical hatchback, great for tight parking spaces with low fuel consumption.', 
-                price_per_day=35, 
+                price_per_day=80, 
                 image_filename='suzuki-celerio.jpg',
                 available=True
             ),
             Car(
                 name='Citroen C3', 
                 description='Comfortable French hatchback with unique styling, perfect for urban adventures.', 
-                price_per_day=55, 
+                price_per_day=80, 
                 image_filename='C3.jpg',
                 available=True
             ),
             Car(
                 name='Volkswagen Golf 7', 
                 description='Premium German hatchback with excellent handling, advanced safety features, and luxurious interior.', 
-                price_per_day=65, 
+                price_per_day=100, 
                 image_filename='golf7.jpg',
                 available=True
             ),

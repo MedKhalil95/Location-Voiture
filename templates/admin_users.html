@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - Admin Panel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .admin-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .admin-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .admin-header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .admin-header p {
+            margin: 10px 0 0;
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+        
+        .users-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        
+        .users-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            border: none;
+        }
+        
+        .users-table td {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            vertical-align: middle;
+        }
+        
+        .users-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .users-table tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: #28a745;
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        
+        .user-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-admin {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .badge-active {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .badge-inactive {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .badge-success {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .badge-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .badge-warning {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .badge-you {
+            background-color: #17a2b8;
+            color: white;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background: #138496;
+            transform: translateY(-2px);
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-warning:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+        }
+        
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .loading i {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .no-data i {
+            font-size: 3em;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2000;
+            min-width: 300px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            animation: slideIn 0.3s ease;
+        }
+        
+        .notification.success {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .notification.error {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        
+        .notification.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .ml-10 {
+            margin-left: 10px;
+        }
+        
+        .mt-20 {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar" style="background: #2c3e50; padding: 15px 0;">
+        <div class="nav-container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo" style="color: white; font-size: 1.5em; font-weight: bold; text-decoration: none;">
+                <i class="fas fa-user-shield"></i> Admin Panel
+            </a>
+            <div class="nav-links" style="display: flex; gap: 20px;">
+                <a href="{{ url_for('admin_dashboard') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+                <a href="{{ url_for('admin_rental_requests') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-clipboard-list"></i> Rentals
+                </a>
+                <a href="{{ url_for('admin_cars_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-car"></i> Cars
+                </a>
+                <a href="{{ url_for('admin_users_page') }}" style="color: white; background: rgba(255,255,255,0.1); text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-users"></i> Users
+                </a>
+                <a href="{{ url_for('admin_reports_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-chart-line"></i> Reports
+                </a>
+                <a href="{{ url_for('logout') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1><i class="fas fa-users"></i> User Management</h1>
+            <p>Manage user accounts and permissions</p>
+        </div>
+
+        <div class="table-responsive">
+            <table class="users-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Email</th>
+                        <th>Admin</th>
+                        <th>Status</th>
+                        <th>Rentals</th>
+                        <th>Created</th>
+                        <th>Last Login</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                    <!-- Users will be loaded via JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="loadingUsers" class="loading">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading users...</p>
+        </div>
+        
+        <div id="noUsers" class="no-data" style="display: none;">
+            <i class="fas fa-users fa-3x"></i>
+            <h3>No Users Found</h3>
+            <p>There are no users in the system yet.</p>
+        </div>
+    </div>
+
+    <script>
+        async function loadUsers() {
+            try {
+                document.getElementById('loadingUsers').style.display = 'block';
+                
+                const response = await fetch('/api/admin/users');
+                if (!response.ok) {
+                    if (response.status === 403) {
+                        window.location.href = '/admin/login';
+                        return;
+                    }
+                    throw new Error('Failed to load users');
+                }
+                
+                const users = await response.json();
+                displayUsers(users);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showNotification('Failed to load users. Please try again.', 'error');
+            } finally {
+                document.getElementById('loadingUsers').style.display = 'none';
+            }
+        }
+        
+        function displayUsers(users) {
+            const tbody = document.getElementById('usersTableBody');
+            const noUsers = document.getElementById('noUsers');
+            
+            if (!users || users.length === 0) {
+                tbody.innerHTML = '';
+                if (noUsers) noUsers.style.display = 'block';
+                return;
+            }
+            
+            if (noUsers) noUsers.style.display = 'none';
+            
+            // Get current user ID from session (you'll need to pass this from Flask)
+            const currentUserId = {{ session.get('user_id', 0) | tojson }};
+            
+            tbody.innerHTML = users.map(user => `
+                <tr>
+                    <td>${user.id}</td>
+                    <td>
+                        <strong>${user.username}</strong>
+                        ${user.id === currentUserId ? '<span class="badge badge-you ml-10">You</span>' : ''}
+                    </td>
+                    <td>${user.email}</td>
+                    <td>
+                        <label class="switch">
+                            <input type="checkbox" ${user.is_admin ? 'checked' : ''} 
+                                   onchange="toggleAdmin(${user.id}, this.checked)"
+                                   ${user.id === currentUserId ? 'disabled' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        ${user.is_admin ? '<span class="badge badge-admin ml-10">Admin</span>' : ''}
+                    </td>
+                    <td>
+                        <label class="switch">
+                            <input type="checkbox" ${user.is_active ? 'checked' : ''} 
+                                   onchange="toggleActive(${user.id}, this.checked)"
+                                   ${user.id === currentUserId ? 'disabled' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        ${user.is_active ? 
+                            '<span class="badge badge-active ml-10">Active</span>' : 
+                            '<span class="badge badge-inactive ml-10">Inactive</span>'}
+                    </td>
+                    <td>${user.rentals_count}</td>
+                    <td>${user.created_at}</td>
+                    <td>${user.last_login}</td>
+                    <td>
+                        <div class="user-actions">
+                            <button class="btn btn-info btn-sm" onclick="viewUserRentals(${user.id}, '${user.username}')" title="View Rentals">
+                                <i class="fas fa-history"></i>
+                            </button>
+                            <button class="btn btn-warning btn-sm" onclick="resetUserPassword(${user.id})" title="Reset Password" ${user.id === currentUserId ? 'disabled' : ''}>
+                                <i class="fas fa-key"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        async function toggleAdmin(userId, isAdmin) {
+            if (!confirm(`Are you sure you want to ${isAdmin ? 'promote' : 'demote'} this user?`)) {
+                loadUsers();
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/users/${userId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_admin: isAdmin })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`User ${isAdmin ? 'promoted to admin' : 'demoted from admin'} successfully!`, 'success');
+                    loadUsers();
+                } else {
+                    showNotification(result.error || 'Failed to update user', 'error');
+                    loadUsers();
+                }
+            } catch (error) {
+                showNotification('An error occurred while updating user', 'error');
+                loadUsers();
+            }
+        }
+        
+        async function toggleActive(userId, isActive) {
+            const action = isActive ? 'activate' : 'deactivate';
+            if (!confirm(`Are you sure you want to ${action} this user?`)) {
+                loadUsers();
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/users/${userId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_active: isActive })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`User ${action}d successfully!`, 'success');
+                    loadUsers();
+                } else {
+                    showNotification(result.error || 'Failed to update user', 'error');
+                    loadUsers();
+                }
+            } catch (error) {
+                showNotification('An error occurred while updating user', 'error');
+                loadUsers();
+            }
+        }
+        
+        function viewUserRentals(userId, username) {
+            window.location.href = `/admin/user/${userId}/rentals`;
+        }
+        
+        function resetUserPassword(userId) {
+            const newPassword = prompt('Enter new password for this user:');
+            if (newPassword && newPassword.length >= 6) {
+                alert(`Password reset to: ${newPassword}\n\nNote: In a real application, this would update the database securely.`);
+            } else if (newPassword) {
+                alert('Password must be at least 6 characters long.');
+            }
+        }
+        
+        function showNotification(message, type) {
+            document.querySelectorAll('.notification').forEach(n => n.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                <span>${message}</span>
+                <button class="close-btn" onclick="this.parentElement.remove()" style="margin-left: auto; background: none; border: none; color: inherit; cursor: pointer;">&times;</button>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+        
+        document.addEventListener('DOMContentLoaded', loadUsers);
+        setInterval(loadUsers, 60000);
+    </script>
+</body>
+</html>

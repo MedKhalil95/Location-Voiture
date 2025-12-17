@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Management - Admin Panel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .admin-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .admin-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .admin-header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .admin-header p {
+            margin: 10px 0 0;
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+        
+        .header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .cars-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        
+        .cars-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            border: none;
+        }
+        
+        .cars-table td {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            vertical-align: middle;
+        }
+        
+        .cars-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .cars-table tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .car-image-small {
+            width: 80px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+        }
+        
+        .price-input {
+            width: 120px;
+            padding: 8px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .price-input:focus {
+            outline: none;
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+        }
+        
+        .availability-badge {
+            display: inline-block;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .available-badge {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .unavailable-badge {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .car-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.2);
+        }
+        
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background: #138496;
+            transform: translateY(-2px);
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-warning:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+        
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .loading i {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .no-data i {
+            font-size: 3em;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .modal-header h2 {
+            margin: 0;
+            color: #333;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+            transition: color 0.3s;
+        }
+        
+        .close-btn:hover {
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2000;
+            min-width: 300px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            animation: slideIn 0.3s ease;
+        }
+        
+        .notification.success {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .notification.error {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        
+        .notification.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .d-flex {
+            display: flex;
+        }
+        
+        .align-items-center {
+            align-items: center;
+        }
+        
+        .gap-10 {
+            gap: 10px;
+        }
+        
+        .mt-20 {
+            margin-top: 20px;
+        }
+        
+        .ml-10 {
+            margin-left: 10px;
+        }
+        
+        .text-muted {
+            color: #6c757d;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar" style="background: #2c3e50; padding: 15px 0;">
+        <div class="nav-container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo" style="color: white; font-size: 1.5em; font-weight: bold; text-decoration: none;">
+                <i class="fas fa-user-shield"></i> Admin Panel
+            </a>
+            <div class="nav-links" style="display: flex; gap: 20px;">
+                <a href="{{ url_for('admin_dashboard') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+                <a href="{{ url_for('admin_rental_requests') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-clipboard-list"></i> Rentals
+                </a>
+                <a href="{{ url_for('admin_cars_page') }}" style="color: white; background: rgba(255,255,255,0.1); text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-car"></i> Cars
+                </a>
+                <a href="{{ url_for('admin_users_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-users"></i> Users
+                </a>
+                <a href="{{ url_for('admin_reports_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-chart-line"></i> Reports
+                </a>
+                <a href="{{ url_for('logout') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1><i class="fas fa-car"></i> Car Management</h1>
+            <p>Manage car inventory, prices, and availability</p>
+        </div>
+
+        <div class="header-actions">
+            <div>
+                <button class="btn btn-primary" onclick="showAddCarModal()">
+                    <i class="fas fa-plus"></i> Add New Car
+                </button>
+            </div>
+            <div>
+                <button class="btn btn-info" onclick="loadCars()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="cars-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Image</th>
+                        <th>Car Name</th>
+                        <th>Description</th>
+                        <th>Price/Day (TND)</th>
+                        <th>Availability</th>
+                        <th>Bookings</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="carsTableBody">
+                    <!-- Cars will be loaded via JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="loadingCars" class="loading">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading cars...</p>
+        </div>
+        
+        <div id="noCars" class="no-data" style="display: none;">
+            <i class="fas fa-car fa-3x"></i>
+            <h3>No Cars Found</h3>
+            <p>There are no cars in the system yet.</p>
+            <button class="btn btn-primary mt-20" onclick="showAddCarModal()">
+                <i class="fas fa-plus"></i> Add First Car
+            </button>
+        </div>
+    </div>
+
+    <!-- Add/Edit Car Modal -->
+    <div id="carModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add New Car</h2>
+                <button class="close-btn" onclick="closeCarModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="carForm">
+                    <div class="form-group">
+                        <label for="carName">Car Name *</label>
+                        <input type="text" id="carName" class="form-control" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="carDescription">Description *</label>
+                        <textarea id="carDescription" class="form-control" rows="3" required></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="carPrice">Price per Day (TND) *</label>
+                        <input type="number" id="carPrice" class="form-control" min="1" step="0.01" required>
+                        <small class="text-muted">Enter price in Tunisian Dinar</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="carImage">Image Filename</label>
+                        <input type="text" id="carImage" class="form-control" 
+                               placeholder="e.g., car-image.jpg">
+                        <small class="text-muted">Place image file in static/images/ folder</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="carAvailable" checked>
+                            Available for rent
+                        </label>
+                    </div>
+                    
+                    <input type="hidden" id="carId">
+                    
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeCarModal()">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="saveCarBtn">
+                            Save Car
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentCarId = null;
+        
+        async function loadCars() {
+            try {
+                console.log('🔄 Loading cars...');
+                document.getElementById('loadingCars').style.display = 'block';
+                document.getElementById('noCars').style.display = 'none';
+                
+                const response = await fetch('/api/admin/cars');
+                
+                if (response.status === 403) {
+                    window.location.href = '/admin/login';
+                    return;
+                }
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('❌ Server error:', errorText);
+                    throw new Error(`Failed to load cars: ${response.status}`);
+                }
+                
+                const cars = await response.json();
+                console.log(`✅ Loaded ${cars.length} cars`);
+                
+                displayCars(cars);
+                
+            } catch (error) {
+                console.error('❌ Error loading cars:', error);
+                showNotification('Failed to load cars. Please try again.', 'error');
+            } finally {
+                document.getElementById('loadingCars').style.display = 'none';
+            }
+        }
+        
+        function displayCars(cars) {
+            const tbody = document.getElementById('carsTableBody');
+            const noCars = document.getElementById('noCars');
+            
+            if (!cars || cars.length === 0) {
+                tbody.innerHTML = '';
+                if (noCars) noCars.style.display = 'block';
+                return;
+            }
+            
+            if (noCars) noCars.style.display = 'none';
+            
+            tbody.innerHTML = cars.map(car => `
+                <tr data-car-id="${car.id}">
+                    <td>${car.id}</td>
+                    <td>
+                        <img src="${car.image_url}" alt="${car.name}" 
+                             class="car-image-small"
+                             onerror="this.src='/static/images/default-car.jpg'">
+                    </td>
+                    <td><strong>${car.name}</strong></td>
+                    <td>${car.description}</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-10">
+                            <input type="number" 
+                                   class="price-input" 
+                                   value="${car.price_per_day}" 
+                                   min="1" 
+                                   step="0.01"
+                                   onchange="updateCarPrice(${car.id}, this.value)"
+                                   id="price-${car.id}">
+                            <span>TND</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="availability-badge ${car.available ? 'available-badge' : 'unavailable-badge'}">
+                            ${car.available ? 'Available' : 'Unavailable'}
+                        </span>
+                    </td>
+                    <td>
+                        ${car.booked_dates && car.booked_dates.length > 0 ? 
+                            `${car.booked_dates.length} booked` : 
+                            'No bookings'}
+                        ${car.next_available_date ? `<br><small>Available: ${car.next_available_date}</small>` : ''}
+                    </td>
+                    <td>
+                        <div class="car-actions">
+                            <button class="btn btn-info btn-sm" onclick="editCar(${car.id})" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-warning btn-sm" onclick="toggleAvailability(${car.id}, ${!car.available})" 
+                                    title="${car.available ? 'Mark as Unavailable' : 'Mark as Available'}">
+                                <i class="fas ${car.available ? 'fa-ban' : 'fa-check'}"></i>
+                            </button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteCar(${car.id})" title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        async function updateCarPrice(carId, newPrice) {
+            if (!newPrice || parseFloat(newPrice) <= 0) {
+                showNotification('Price must be greater than 0', 'error');
+                loadCars(); // Reload to reset value
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/cars/${carId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ price_per_day: parseFloat(newPrice) })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Price updated to TND${newPrice}`, 'success');
+                    // Highlight the updated row
+                    const row = document.querySelector(`tr[data-car-id="${carId}"]`);
+                    if (row) {
+                        row.style.backgroundColor = '#d4edda';
+                        setTimeout(() => {
+                            row.style.backgroundColor = '';
+                        }, 1000);
+                    }
+                } else {
+                    showNotification(result.error || 'Failed to update price', 'error');
+                    loadCars();
+                }
+            } catch (error) {
+                showNotification('An error occurred while updating price', 'error');
+                loadCars();
+            }
+        }
+        
+        async function toggleAvailability(carId, newStatus) {
+            const statusText = newStatus ? 'available' : 'unavailable';
+            
+            if (!confirm(`Are you sure you want to mark this car as ${statusText}?`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/cars/${carId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ available: newStatus })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Car marked as ${statusText} successfully!`, 'success');
+                    loadCars();
+                } else {
+                    showNotification(result.error || 'Failed to update availability', 'error');
+                }
+            } catch (error) {
+                showNotification('An error occurred while updating availability', 'error');
+            }
+        }
+        
+        function showAddCarModal() {
+            currentCarId = null;
+            document.getElementById('modalTitle').textContent = 'Add New Car';
+            document.getElementById('carForm').reset();
+            document.getElementById('carId').value = '';
+            document.getElementById('carModal').style.display = 'flex';
+        }
+        
+        async function editCar(carId) {
+            try {
+                const response = await fetch('/api/admin/cars');
+                const cars = await response.json();
+                const car = cars.find(c => c.id === carId);
+                
+                if (car) {
+                    currentCarId = carId;
+                    document.getElementById('modalTitle').textContent = 'Edit Car';
+                    document.getElementById('carId').value = carId;
+                    document.getElementById('carName').value = car.name;
+                    document.getElementById('carDescription').value = car.description;
+                    document.getElementById('carPrice').value = car.price_per_day;
+                    document.getElementById('carImage').value = car.image_filename || '';
+                    document.getElementById('carAvailable').checked = car.available;
+                    
+                    document.getElementById('carModal').style.display = 'flex';
+                }
+            } catch (error) {
+                showNotification('Failed to load car details', 'error');
+            }
+        }
+        
+        function closeCarModal() {
+            document.getElementById('carModal').style.display = 'none';
+            currentCarId = null;
+        }
+        
+        async function saveCar(event) {
+            event.preventDefault();
+            
+            const carData = {
+                name: document.getElementById('carName').value.trim(),
+                description: document.getElementById('carDescription').value.trim(),
+                price_per_day: parseFloat(document.getElementById('carPrice').value),
+                image_filename: document.getElementById('carImage').value.trim() || null,
+                available: document.getElementById('carAvailable').checked
+            };
+            
+            // Validation
+            if (!carData.name || !carData.description || !carData.price_per_day) {
+                showNotification('Please fill in all required fields', 'error');
+                return;
+            }
+            
+            if (carData.price_per_day <= 0) {
+                showNotification('Price must be greater than 0', 'error');
+                return;
+            }
+            
+            const saveBtn = document.getElementById('saveCarBtn');
+            const originalText = saveBtn.innerHTML;
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            
+            try {
+                const url = currentCarId ? 
+                    `/api/admin/cars/${currentCarId}` : 
+                    '/api/admin/cars';
+                
+                const method = currentCarId ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(carData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(result.message, 'success');
+                    closeCarModal();
+                    loadCars();
+                } else {
+                    showNotification(result.error || 'Failed to save car', 'error');
+                }
+            } catch (error) {
+                showNotification('An error occurred while saving car', 'error');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = originalText;
+            }
+        }
+        
+        async function deleteCar(carId) {
+            if (!confirm('Are you sure you want to delete this car? This action cannot be undone.')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/cars/${carId}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification('Car deleted successfully!', 'success');
+                    loadCars();
+                } else {
+                    showNotification(result.error || 'Failed to delete car', 'error');
+                }
+            } catch (error) {
+                showNotification('An error occurred while deleting car', 'error');
+            }
+        }
+        
+        function showNotification(message, type) {
+            // Remove existing notifications
+            document.querySelectorAll('.notification').forEach(n => n.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                <span>${message}</span>
+                <button class="close-btn" onclick="this.parentElement.remove()" style="margin-left: auto; background: none; border: none; color: inherit; cursor: pointer;">&times;</button>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+        
+        // Event Listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCars();
+            
+            document.getElementById('carForm').addEventListener('submit', saveCar);
+            
+            document.getElementById('carModal').addEventListener('click', function(event) {
+                if (event.target === this) {
+                    closeCarModal();
+                }
+            });
+            
+            document.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    closeCarModal();
+                }
+            });
+        });
+        
+        // Auto-refresh every 60 seconds
+        setInterval(loadCars, 60000);
+    </script>
+</body>
+</html>
