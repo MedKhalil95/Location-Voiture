@@ -6,15 +6,216 @@
     <title>Admin Dashboard - Car Rental</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .admin-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .admin-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .admin-header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .admin-header p {
+            margin: 10px 0 0;
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            position: relative;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        }
+        
+        .stat-card h3 {
+            font-size: 2.5em;
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+        }
+        
+        .stat-card p {
+            color: #666;
+            margin: 0;
+            font-size: 1.1em;
+        }
+        
+        .stat-card i {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            font-size: 2.5em;
+            opacity: 0.2;
+            color: #2c3e50;
+        }
+        
+        .stat-card.total {
+            border-top: 4px solid #007bff;
+        }
+        
+        .stat-card.pending {
+            border-top: 4px solid #ffc107;
+        }
+        
+        .stat-card.approved {
+            border-top: 4px solid #28a745;
+        }
+        
+        .stat-card.rejected {
+            border-top: 4px solid #dc3545;
+        }
+        
+        .stat-card.revenue {
+            border-top: 4px solid #17a2b8;
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+        }
+        
+        .dashboard-card {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            border-color: #667eea;
+        }
+        
+        .card-icon {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        .card-icon i {
+            font-size: 24px;
+            color: white;
+        }
+        
+        .dashboard-card h3 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+            font-size: 1.5em;
+        }
+        
+        .dashboard-card p {
+            color: #666;
+            margin: 0 0 20px 0;
+            line-height: 1.6;
+        }
+        
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+        
+        .badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .badge-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .badge-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .badge-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .badge-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .badge-danger {
+            background: #dc3545;
+            color: white;
+        }
+    </style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="nav-container">
-            <a href="{{ url_for('admin_dashboard') }}" class="logo"><i class="fas fa-user-shield"></i> Admin Panel</a>
-            <div class="nav-links">
-                <a href="{{ url_for('admin_dashboard') }}" class="active"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
-                <a href="{{ url_for('admin_rental_requests') }}"><i class="fas fa-clipboard-list"></i> Rental Requests</a>
-                <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    <nav class="navbar" style="background: #2c3e50; padding: 15px 0;">
+        <div class="nav-container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo" style="color: white; font-size: 1.5em; font-weight: bold; text-decoration: none;">
+                <i class="fas fa-user-shield"></i> Admin Panel
+            </a>
+            <div class="nav-links" style="display: flex; gap: 20px;">
+                <a href="{{ url_for('admin_dashboard') }}" style="color: white; background: rgba(255,255,255,0.1); text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+                <a href="{{ url_for('admin_rental_requests') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-clipboard-list"></i> Rentals
+                </a>
+                <a href="{{ url_for('admin_cars_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-car"></i> Cars
+                </a>
+                <a href="{{ url_for('admin_users_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-users"></i> Users
+                </a>
+                <a href="{{ url_for('admin_reports_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-chart-line"></i> Reports
+                </a>
+                <a href="{{ url_for('logout') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
             </div>
         </div>
     </nav>
@@ -22,7 +223,7 @@
     <div class="admin-container">
         <div class="admin-header">
             <h1><i class="fas fa-tachometer-alt"></i> Admin Dashboard</h1>
-            <p>Manage car rental system</p>
+            <p>Welcome back, {{ session.get('username', 'Admin') }}! Manage your car rental system.</p>
         </div>
 
         <div class="stats-grid">
@@ -49,6 +250,18 @@
                 <p>Rejected Requests</p>
                 <i class="fas fa-times-circle"></i>
             </div>
+            
+            <div class="stat-card revenue">
+                <h3 id="monthlyRevenue">TND 0</h3>
+                <p>Monthly Revenue</p>
+                <i class="fas fa-money-bill-wave"></i>
+            </div>
+            
+            <div class="stat-card total">
+                <h3 id="totalUsers">0</h3>
+                <p>Total Users</p>
+                <i class="fas fa-users"></i>
+            </div>
         </div>
 
         <div class="dashboard-grid">
@@ -57,78 +270,80 @@
                     <i class="fas fa-clipboard-list"></i>
                 </div>
                 <h3>Rental Requests</h3>
-                <p>View and manage customer rental requests</p>
+                <p>View and manage customer rental requests. Approve, reject, or track ongoing rentals.</p>
                 <div class="card-footer">
-                    <span class="badge" id="pendingCount">0 pending</span>
+                    <span class="badge badge-warning" id="pendingBadge">0 pending</span>
+                    <i class="fas fa-arrow-right"></i>
                 </div>
             </a>
             
-            <div class="dashboard-card">
+            <a href="{{ url_for('admin_cars_page') }}" class="dashboard-card">
                 <div class="card-icon">
                     <i class="fas fa-car"></i>
                 </div>
-                <h3>Car Inventory</h3>
-                <p>Manage available cars in the fleet</p>
+                <h3>Car Management</h3>
+                <p>Manage available cars, update prices, add new vehicles, and control availability.</p>
                 <div class="card-footer">
                     <span class="badge badge-success" id="availableCars">0 available</span>
+                    <i class="fas fa-arrow-right"></i>
                 </div>
-            </div>
+            </a>
             
-            <div class="dashboard-card">
+            <a href="{{ url_for('admin_users_page') }}" class="dashboard-card">
                 <div class="card-icon">
                     <i class="fas fa-users"></i>
                 </div>
-                <h3>Users</h3>
-                <p>Manage user accounts and permissions</p>
+                <h3>User Management</h3>
+                <p>Manage user accounts, permissions, and view user rental history.</p>
                 <div class="card-footer">
-                    <span class="badge badge-info">Coming Soon</span>
+                    <span class="badge badge-info" id="totalUsersBadge">0 users</span>
+                    <i class="fas fa-arrow-right"></i>
                 </div>
-            </div>
+            </a>
             
-            <div class="dashboard-card">
+            <a href="{{ url_for('admin_reports_page') }}" class="dashboard-card">
                 <div class="card-icon">
                     <i class="fas fa-chart-line"></i>
                 </div>
-                <h3>Reports</h3>
-                <p>View rental statistics and reports</p>
+                <h3>Reports & Analytics</h3>
+                <p>View rental statistics, revenue reports, and system analytics.</p>
                 <div class="card-footer">
-                    <span class="badge badge-info">Coming Soon</span>
+                    <span class="badge badge-primary">View Reports</span>
+                    <i class="fas fa-arrow-right"></i>
                 </div>
-            </div>
+            </a>
         </div>
     </div>
 
     <script>
         async function loadDashboardStats() {
             try {
-                // Load pending requests count
+                const response = await fetch('/api/admin/stats');
+                if (response.ok) {
+                    const stats = await response.json();
+                    
+                    // Update stats cards
+                    document.getElementById('totalCars').textContent = stats.cars.total;
+                    document.getElementById('pendingRequests').textContent = stats.rentals.pending;
+                    document.getElementById('approvedRequests').textContent = stats.rentals.approved;
+                    document.getElementById('rejectedRequests').textContent = stats.rentals.rejected;
+                    document.getElementById('monthlyRevenue').textContent = `TND ${stats.revenue.monthly.toLocaleString()}`;
+                    document.getElementById('totalUsers').textContent = stats.users.total;
+                    
+                    // Update dashboard cards
+                    document.getElementById('pendingBadge').textContent = `${stats.rentals.pending} pending`;
+                    document.getElementById('availableCars').textContent = `${stats.cars.available} available`;
+                    document.getElementById('totalUsersBadge').textContent = `${stats.users.total} users`;
+                }
+                
+                // Load pending requests count separately
                 const pendingResponse = await fetch('/api/admin/pending-rentals');
                 if (pendingResponse.ok) {
                     const pendingRequests = await pendingResponse.json();
-                    document.getElementById('pendingRequests').textContent = pendingRequests.length;
-                    document.getElementById('pendingCount').textContent = `${pendingRequests.length} pending`;
-                }
-                
-                // Load all rentals for other stats
-                const allResponse = await fetch('/api/admin/all-rentals');
-                if (allResponse.ok) {
-                    const allRentals = await allResponse.json();
-                    
-                    const approved = allRentals.filter(r => r.status === 'approved').length;
-                    const rejected = allRentals.filter(r => r.status === 'rejected').length;
-                    
-                    document.getElementById('approvedRequests').textContent = approved;
-                    document.getElementById('rejectedRequests').textContent = rejected;
-                }
-                
-                // Load car stats
-                const carsResponse = await fetch('/api/cars');
-                if (carsResponse.ok) {
-                    const cars = await carsResponse.json();
-                    const availableCars = cars.filter(c => c.available).length;
-                    
-                    document.getElementById('totalCars').textContent = cars.length;
-                    document.getElementById('availableCars').textContent = `${availableCars} available`;
+                    const pendingBadge = document.getElementById('pendingBadge');
+                    if (pendingBadge) {
+                        pendingBadge.textContent = `${pendingRequests.length} pending`;
+                    }
                 }
                 
             } catch (error) {
@@ -136,13 +351,10 @@
             }
         }
         
-        document.addEventListener('DOMContentLoaded', loadDashboardStats);
-        
-        // Auto-refresh every 60 seconds
-        setInterval(loadDashboardStats, 60000);
-        
-        // Add some interactive styling
         document.addEventListener('DOMContentLoaded', function() {
+            loadDashboardStats();
+            
+            // Add hover effects to dashboard cards
             const cards = document.querySelectorAll('.dashboard-card');
             cards.forEach(card => {
                 card.addEventListener('mouseenter', function() {
@@ -154,6 +366,9 @@
                 });
             });
         });
+        
+        // Auto-refresh every 60 seconds
+        setInterval(loadDashboardStats, 60000);
     </script>
 </body>
 </html>
