@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rental Requests - Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo"><i class="fas fa-user-shield"></i> Admin Panel</a>
+            <div class="nav-links">
+                <a href="{{ url_for('admin_dashboard') }}"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                <a href="{{ url_for('admin_rental_requests') }}" class="active"><i class="fas fa-clipboard-list"></i> Rental Requests</a>
+                <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1><i class="fas fa-clipboard-list"></i> Rental Requests</h1>
+            <p>Manage customer rental requests and view customer information</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card pending">
+                <h3 id="pendingCount">0</h3>
+                <p>Pending Requests</p>
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="stat-card total">
+                <h3 id="totalRequests">0</h3>
+                <p>Total Requests</p>
+                <i class="fas fa-clipboard"></i>
+            </div>
+        </div>
+
+        <div class="requests-container">
+            <div class="requests-header">
+                <h2><i class="fas fa-clock"></i> Pending Requests</h2>
+                <div class="header-actions">
+                    <span id="pendingBadge" class="badge">0</span>
+                    <button onclick="refreshRequests()" class="btn btn-info">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+            
+            <div id="loadingRequests" class="loading">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading rental requests...</p>
+            </div>
+            
+            <div class="requests-list" id="requestsContainer">
+                <!-- Requests will be loaded here -->
+            </div>
+            
+            <div id="noRequests" class="no-data" style="display: none;">
+                <i class="fas fa-check-circle fa-3x"></i>
+                <h3>No Pending Requests</h3>
+                <p>All rental requests have been processed.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Modal -->
+    <div id="actionModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Process Request</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="actionNotes"><i class="fas fa-sticky-note"></i> Admin Notes (optional):</label>
+                    <textarea id="actionNotes" rows="4" 
+                              placeholder="Add any notes or instructions for this rental..." 
+                              class="form-control"></textarea>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-phone"></i> Call Customer:</label>
+                    <p id="customerPhoneDisplay" class="phone-number"></p>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button class="btn" id="confirmBtn" onclick="processRentalAction()">
+                    Process
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Details Modal -->
+    <div id="detailsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="detailsModalTitle">Customer Details</h3>
+                <button class="close-btn" onclick="closeDetailsModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="detailsModalBody">
+                <!-- Details will be loaded here -->
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeDetailsModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRentalId = null;
+        let currentAction = null;
+        let currentCustomerPhone = null;
+        
+        async function loadRequests() {
+            try {
+                document.getElementById('loadingRequests').style.display = 'block';
+                
+                const response = await fetch('/api/admin/pending-rentals');
+                if (response.status === 403) {
+                    window.location.href = '/admin/login';
+                    return;
+                }
+                
+                const requests = await response.json();
+                displayRequests(requests);
+                updateStats(requests);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('loadingRequests').innerHTML = `
+                    <div class="alert alert-error">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <p>Failed to load requests. Please try again.</p>
+                        <button onclick="loadRequests()" class="btn btn-info mt-20">
+                            <i class="fas fa-sync-alt"></i> Retry
+                        </button>
+                    </div>
+                `;
+            } finally {
+                document.getElementById('loadingRequests').style.display = 'none';
+            }
+        }
+        
+        function displayRequests(requests) {
+            const container = document.getElementById('requestsContainer');
+            const noRequests = document.getElementById('noRequests');
+            
+            if (!container) return;
+            
+            // Update pending count badge
+            const pendingBadge = document.getElementById('pendingBadge');
+            if (pendingBadge) {
+                pendingBadge.textContent = requests.length;
+                pendingBadge.className = `badge ${requests.length > 0 ? '' : 'badge-success'}`;
+            }
+            
+            if (requests.length === 0) {
+                if (noRequests) noRequests.style.display = 'block';
+                container.innerHTML = '';
+                return;
+            }
+            
+            if (noRequests) noRequests.style.display = 'none';
+            
+            container.innerHTML = requests.map(request => `
+                <div class="request-card" data-rental-id="${request.id}">
+                    <div class="request-header">
+                        <div class="request-id">
+                            <i class="fas fa-hashtag"></i> Request #${request.id}
+                        </div>
+                        <div class="request-date">
+                            <i class="far fa-clock"></i> ${request.created_at}
+                        </div>
+                    </div>
+                    
+                    <div class="request-body">
+                        <!-- Car Information -->
+                        <div class="request-section">
+                            <h4><i class="fas fa-car"></i> Car Details</h4>
+                            <div class="car-info-row">
+                                <img src="${request.car_image}" alt="${request.car}" class="car-thumbnail"
+                                     onerror="this.src='/static/images/default-car.jpg'">
+                                <div>
+                                    <h5>${request.car}</h5>
+                                    <p><i class="far fa-calendar"></i> ${request.start_date} to ${request.end_date} (${request.days} days)</p>
+                                    <p><i class="fas fa-dollar-sign"></i> Total: tnd${request.total_price}</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Customer Information -->
+                        <div class="request-section">
+                            <h4><i class="fas fa-user"></i> Customer Information</h4>
+                            <div class="customer-info">
+                                <div class="info-item">
+                                    <i class="fas fa-user-circle"></i>
+                                    <div>
+                                        <strong>Name:</strong>
+                                        <span>${request.customer_name}</span>
+                                    </div>
+                                </div>
+                                <div class="info-item">
+                                    <i class="fas fa-phone"></i>
+                                    <div>
+                                        <strong>Phone:</strong>
+                                        <a href="tel:${request.customer_phone}" class="phone-link">
+                                            ${request.customer_phone}
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="info-item">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                    <div>
+                                        <strong>Pickup Location:</strong>
+                                        <span>${request.pickup_location}</span>
+                                    </div>
+                                </div>
+                                <div class="info-item">
+                                    <i class="fas fa-home"></i>
+                                    <div>
+                                        <strong>Address:</strong>
+                                        <span>${request.customer_address}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- User Account Info -->
+                        <div class="request-section">
+                            <h4><i class="fas fa-user-tie"></i> Account Information</h4>
+                            <div class="account-info">
+                                <p><strong>Username:</strong> ${request.user}</p>
+                                <p><strong>Email:</strong> ${request.user_email}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="request-footer">
+                        <div class="footer-actions">
+                            <button class="btn btn-info btn-sm" onclick="showCustomerDetails(${request.id})">
+                                <i class="fas fa-eye"></i> View Details
+                            </button>
+                            <div class="action-buttons">
+                                <button class="btn btn-success" onclick="showActionModal(${request.id}, 'approved', '${request.customer_phone}')">
+                                    <i class="fas fa-check"></i> Approve
+                                </button>
+                                <button class="btn btn-danger" onclick="showActionModal(${request.id}, 'rejected', '${request.customer_phone}')">
+                                    <i class="fas fa-times"></i> Reject
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function updateStats(requests) {
+            document.getElementById('pendingCount').textContent = requests.length;
+            
+            // For total requests, you might want to fetch all rentals
+            // For now, just show pending count
+            document.getElementById('totalRequests').textContent = requests.length;
+        }
+        
+        function showCustomerDetails(rentalId) {
+            const requestElement = document.querySelector(`.request-card[data-rental-id="${rentalId}"]`);
+            if (!requestElement) return;
+
+            const customerInfo = requestElement.querySelector('.customer-info').innerHTML;
+            const carInfo = requestElement.querySelector('.car-info-row').innerHTML;
+            
+            const phone = requestElement.querySelector('.phone-link')?.textContent || '';
+            
+            document.getElementById('detailsModalTitle').textContent = `Customer Details - Request #${rentalId}`;
+            document.getElementById('detailsModalBody').innerHTML = `
+                <div class="customer-details-modal">
+                    <div class="request-section">
+                        <h4><i class="fas fa-car"></i> Car Information</h4>
+                        ${carInfo}
+                    </div>
+                    <div class="request-section">
+                        <h4><i class="fas fa-user"></i> Customer Details</h4>
+                        ${customerInfo}
+                    </div>
+                    <div class="request-section">
+                        <h4><i class="fas fa-phone-alt"></i> Contact Customer</h4>
+                        <div class="d-flex gap-10">
+                            <a href="tel:${phone}" class="btn btn-primary">
+                                <i class="fas fa-phone"></i> Call Now
+                            </a>
+                            <button class="btn btn-info" onclick="sendSMS('${phone}')">
+                                <i class="fas fa-sms"></i> Send SMS
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('detailsModal').style.display = 'flex';
+        }
+        
+        function closeDetailsModal() {
+            document.getElementById('detailsModal').style.display = 'none';
+        }
+        
+        function showActionModal(rentalId, action, phone) {
+            currentRentalId = rentalId;
+            currentAction = action;
+            currentCustomerPhone = phone;
+            
+            const modal = document.getElementById('actionModal');
+            document.getElementById('modalTitle').textContent = 
+                action === 'approved' ? 'Approve Rental Request' : 'Reject Rental Request';
+            document.getElementById('actionNotes').value = '';
+            document.getElementById('customerPhoneDisplay').innerHTML = 
+                phone ? `<a href="tel:${phone}">${phone}</a>` : 'Not available';
+            
+            const confirmBtn = document.getElementById('confirmBtn');
+            confirmBtn.textContent = action === 'approved' ? 'Approve Request' : 'Reject Request';
+            confirmBtn.className = action === 'approved' ? 'btn btn-success' : 'btn btn-danger';
+            
+            modal.style.display = 'flex';
+        }
+        
+        function closeModal() {
+            document.getElementById('actionModal').style.display = 'none';
+            currentRentalId = null;
+            currentAction = null;
+            currentCustomerPhone = null;
+        }
+        
+        async function processRentalAction() {
+            if (!currentRentalId || !currentAction) return;
+            
+            const notes = document.getElementById('actionNotes').value;
+            
+            try {
+                const response = await fetch(`/api/admin/rentals/${currentRentalId}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        status: currentAction, 
+                        notes: notes 
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(result.message, 'success');
+                    closeModal();
+                    
+                    // Remove the request card with animation
+                    const card = document.querySelector(`.request-card[data-rental-id="${currentRentalId}"]`);
+                    if (card) {
+                        card.style.opacity = '0.5';
+                        setTimeout(() => card.remove(), 300);
+                    }
+                    
+                    // Reload requests after delay
+                    setTimeout(loadRequests, 500);
+                    
+                } else {
+                    showNotification(result.error || 'Error processing request', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showNotification('An error occurred while processing the request', 'error');
+            }
+        }
+        
+        function sendSMS(phone) {
+            const message = prompt('Enter SMS message to send:', 
+                'Hello! This is CarRental. Regarding your rental request...');
+            if (message) {
+                alert(`SMS would be sent to ${phone}:\n\n${message}`);
+                // In a real application, you would integrate with an SMS API here
+            }
+        }
+        
+        function refreshRequests() {
+            loadRequests();
+            showNotification('Requests refreshed', 'info');
+        }
+        
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type} notification`;
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                <span>${message}</span>
+                <button class="close-btn" onclick="this.parentElement.remove()">&times;</button>
+            `;
+            
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 3000;
+                min-width: 300px;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+        
+        // Load requests on page load
+        document.addEventListener('DOMContentLoaded', loadRequests);
+        
+        // Auto-refresh every 30 seconds
+        setInterval(loadRequests, 30000);
+        
+        // Close modals when clicking outside
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                closeModal();
+                closeDetailsModal();
+            }
+        };
+        
+        // Close modals with Escape key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeModal();
+                closeDetailsModal();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Rental - Find Your Perfect Ride</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo"><i class="fas fa-car"></i> CarRental</a>
+            <div class="nav-links">
+                {% if session.user_id %}
+                    <span class="welcome-msg"><i class="fas fa-user"></i> {{ session.username }}</span>
+                    <a href="/my-rentals"><i class="fas fa-history"></i> My Rentals</a>
+                    {% if session.is_admin %}
+                        <a href="/admin/dashboard" class="admin-link"><i class="fas fa-user-shield"></i> Admin</a>
+                    {% endif %}
+                    <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                {% else %}
+                    <a href="{{ url_for('login') }}"><i class="fas fa-sign-in-alt"></i> Login</a>
+                    <a href="{{ url_for('register') }}"><i class="fas fa-user-plus"></i> Register</a>
+                    <a href="{{ url_for('admin_login') }}" class="admin-link"><i class="fas fa-user-shield"></i> Admin</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <header class="hero">
+            <h1>Find Your Perfect Ride</h1>
+            <p>Rent premium cars at affordable prices. Choose from our fleet of modern vehicles.</p>
+        </header>
+
+        <div class="section-header">
+            <h2>Our Fleet</h2>
+            <p>Select from our collection of reliable and comfortable vehicles</p>
+        </div>
+
+        <div class="cars-grid" id="carsContainer">
+            <!-- Cars will be loaded here via JavaScript -->
+        </div>
+
+        <div id="loading" class="loading">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading available cars...</p>
+        </div>
+
+        <div id="errorMessage" class="hidden"></div>
+    </div>
+
+    <script>
+      // In index.html, update the displayCars function:
+async function loadCars() {
+    try {
+        const response = await fetch('/api/cars');
+        if (!response.ok) {
+            throw new Error(`Failed to load cars: ${response.status}`);
+        }
+        
+        const cars = await response.json();
+        displayCars(cars);
+        
+    } catch (error) {
+        console.error('Error loading cars:', error);
+        const loading = document.getElementById('loading');
+        if (loading) {
+            loading.innerHTML = `
+                <div class="alert alert-error">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>Failed to load cars. Please try again later.</p>
+                    <button onclick="loadCars()" class="btn btn-info mt-20">
+                        <i class="fas fa-sync-alt"></i> Retry
+                    </button>
+                </div>
+            `;
+        }
+    }
+}
+
+function displayCars(cars) {
+    const container = document.getElementById('carsContainer');
+    const loading = document.getElementById('loading');
+    
+    if (loading) loading.style.display = 'none';
+    
+    if (!cars || cars.length === 0) {
+        container.innerHTML = `
+            <div class="no-data">
+                <i class="fas fa-car-crash"></i>
+                <h3>No Cars Available</h3>
+                <p>There are no cars available for rent at the moment. Please check back later.</p>
+            </div>
+        `;
+        return;
+    }
+    
+    container.innerHTML = cars.map(car => {
+        const today = new Date().toISOString().split('T')[0];
+        const isBookedToday = car.booked_dates && car.booked_dates.includes(today);
+        const availableToday = car.available && !isBookedToday;
+        
+        // Create availability message
+        let availabilityMessage = '';
+        let availabilityClass = 'available';
+        
+        if (availableToday) {
+            availabilityMessage = 'Available Today';
+            availabilityClass = 'available';
+            
+            // If has booked dates in future, show next available info
+            if (car.booked_dates && car.booked_dates.length > 0) {
+                const futureBookings = car.booked_dates.filter(date => date > today);
+                if (futureBookings.length > 0) {
+                    availabilityMessage += ' (Some future dates booked)';
+                }
+            }
+        } else {
+            if (isBookedToday) {
+                availabilityMessage = 'Booked Today';
+                availabilityClass = 'unavailable';
+            } else if (car.next_available_date) {
+                availabilityMessage = `Available from ${car.next_available_date}`;
+                availabilityClass = 'future-available';
+            } else {
+                availabilityMessage = 'Currently Unavailable';
+                availabilityClass = 'unavailable';
+            }
+        }
+        
+        return `
+        <div class="car-card">
+            <div class="car-card-header">
+                <img src="${car.image_url}" 
+                     alt="${car.name}" 
+                     class="car-image"
+                     onerror="handleImageError(this)">
+                <div class="availability-badge ${availabilityClass}">
+                    <i class="fas fa-${availableToday ? 'check-circle' : 'times-circle'}"></i>
+                    ${availabilityMessage}
+                </div>
+            </div>
+            <div class="car-info">
+                <h3>${car.name}</h3>
+                <p class="car-description">${car.description}</p>
+                
+                ${car.booked_dates && car.booked_dates.length > 0 ? `
+                    <div class="booking-info">
+                        <p class="booked-dates-info">
+                            <i class="fas fa-calendar-times"></i>
+                            <strong>Booked Dates:</strong> ${car.booked_dates.length} day(s) booked
+                        </p>
+                        <button class="btn-view-dates" onclick="showBookedDates(${car.id}, '${car.name}')">
+                            <i class="fas fa-eye"></i> View Booked Dates
+                        </button>
+                    </div>
+                ` : ''}
+                
+                <div class="car-footer">
+                    <div class="price">
+                        tnd${car.price_per_day}
+                        <span class="price-label">/day</span>
+                    </div>
+                    ${availableToday ? `
+                        <a href="/rent/${car.id}" class="btn btn-primary btn-rent">
+                            <i class="fas fa-calendar-check"></i> Rent Now
+                        </a>
+                    ` : car.next_available_date ? `
+                        <a href="/rent/${car.id}" class="btn btn-warning btn-rent">
+                            <i class="fas fa-calendar-alt"></i> Check Availability
+                        </a>
+                    ` : `
+                        <button class="btn btn-disabled" disabled>
+                            <i class="fas fa-times-circle"></i> Not Available
+                        </button>
+                    `}
+                </div>
+            </div>
+        </div>
+        `;
+    }).join('');
+}
+
+function showBookedDates(carId, carName) {
+    fetch(`/api/cars/${carId}/booked-dates`)
+        .then(response => response.json())
+        .then(data => {
+            const bookedDates = data.booked_dates || [];
+            
+            if (bookedDates.length === 0) {
+                alert(`${carName} has no booked dates.`);
+                return;
+            }
+            
+            // Format dates for display
+            const today = new Date().toISOString().split('T')[0];
+            const pastDates = bookedDates.filter(date => date < today);
+            const futureDates = bookedDates.filter(date => date >= today);
+            
+            let message = `${carName} - Booked Dates:\n\n`;
+            
+            if (futureDates.length > 0) {
+                message += `Future Bookings (${futureDates.length} dates):\n`;
+                // Group consecutive dates
+                const grouped = groupConsecutiveDates(futureDates);
+                grouped.forEach(group => {
+                    if (group.length === 1) {
+                        message += `  • ${group[0]}\n`;
+                    } else {
+                        message += `  • ${group[0]} to ${group[group.length-1]} (${group.length} days)\n`;
+                    }
+                });
+                message += '\n';
+            }
+            
+            if (pastDates.length > 0) {
+                message += `Past Bookings (${pastDates.length} dates):\n`;
+                message += `  • ${pastDates.join(', ')}\n`;
+            }
+            
+            alert(message);
+        })
+        .catch(error => {
+            console.error('Error fetching booked dates:', error);
+            alert('Failed to load booked dates.');
+        });
+}
+
+function groupConsecutiveDates(dates) {
+    if (dates.length === 0) return [];
+    
+    dates.sort();
+    const groups = [];
+    let currentGroup = [dates[0]];
+    
+    for (let i = 1; i < dates.length; i++) {
+        const currentDate = new Date(dates[i]);
+        const prevDate = new Date(dates[i-1]);
+        const diffDays = (currentDate - prevDate) / (1000 * 60 * 60 * 24);
+        
+        if (diffDays === 1) {
+            currentGroup.push(dates[i]);
+        } else {
+            groups.push([...currentGroup]);
+            currentGroup = [dates[i]];
+        }
+    }
+    
+    groups.push(currentGroup);
+    return groups;
+}
+
+// Load cars when page loads
+document.addEventListener('DOMContentLoaded', loadCars);
+
+// Auto-refresh cars every 60 seconds
+setInterval(loadCars, 60000);
+    </script>
+</body>
+</html>

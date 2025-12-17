@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: #28a745;
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        
+        .users-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .users-table th {
+            background-color: #343a40;
+            color: white;
+            font-weight: 600;
+            padding: 15px;
+            text-align: left;
+        }
+        
+        .users-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .users-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .user-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .badge-admin {
+            background-color: #007bff;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        
+        .badge-active {
+            background-color: #28a745;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        
+        .badge-inactive {
+            background-color: #6c757d;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo"><i class="fas fa-user-shield"></i> Admin Panel</a>
+            <div class="nav-links">
+                <a href="{{ url_for('admin_dashboard') }}"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                <a href="{{ url_for('admin_rental_requests') }}"><i class="fas fa-clipboard-list"></i> Rental Requests</a>
+                <a href="{{ url_for('admin_users_page') }}" class="active"><i class="fas fa-users"></i> Users</a>
+                <a href="{{ url_for('admin_reports_page') }}"><i class="fas fa-chart-line"></i> Reports</a>
+                <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1><i class="fas fa-users"></i> User Management</h1>
+            <p>Manage user accounts and permissions</p>
+        </div>
+
+        <div class="users-container">
+            <div class="table-responsive">
+                <table class="users-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Admin</th>
+                            <th>Status</th>
+                            <th>Rentals</th>
+                            <th>Created</th>
+                            <th>Last Login</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                        <!-- Users will be loaded via JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div id="loadingUsers" class="loading">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading users...</p>
+            </div>
+            
+            <div id="noUsers" class="no-data" style="display: none;">
+                <i class="fas fa-users fa-3x"></i>
+                <h3>No Users Found</h3>
+                <p>There are no users in the system yet.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function loadUsers() {
+            try {
+                document.getElementById('loadingUsers').style.display = 'block';
+                
+                const response = await fetch('/api/admin/users');
+                if (!response.ok) throw new Error('Failed to load users');
+                
+                const users = await response.json();
+                displayUsers(users);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showNotification('Failed to load users. Please try again.', 'error');
+            } finally {
+                document.getElementById('loadingUsers').style.display = 'none';
+            }
+        }
+        
+        function displayUsers(users) {
+            const tbody = document.getElementById('usersTableBody');
+            const noUsers = document.getElementById('noUsers');
+            
+            if (!users || users.length === 0) {
+                tbody.innerHTML = '';
+                if (noUsers) noUsers.style.display = 'block';
+                return;
+            }
+            
+            if (noUsers) noUsers.style.display = 'none';
+            
+            const currentUserId = {{ session.user_id|default(0) }};
+            
+            tbody.innerHTML = users.map(user => `
+                <tr>
+                    <td>${user.id}</td>
+                    <td>
+                        <strong>${user.username}</strong>
+                        ${user.id === currentUserId ? '<span class="badge-admin ml-10">You</span>' : ''}
+                    </td>
+                    <td>${user.email}</td>
+                    <td>
+                        <label class="switch">
+                            <input type="checkbox" ${user.is_admin ? 'checked' : ''} 
+                                   onchange="toggleAdmin(${user.id}, this.checked)"
+                                   ${user.id === currentUserId ? 'disabled' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        ${user.is_admin ? '<span class="badge-admin ml-10">Admin</span>' : ''}
+                    </td>
+                    <td>
+                        <label class="switch">
+                            <input type="checkbox" ${user.is_active ? 'checked' : ''} 
+                                   onchange="toggleActive(${user.id}, this.checked)"
+                                   ${user.id === currentUserId ? 'disabled' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        ${user.is_active ? 
+                            '<span class="badge-active ml-10">Active</span>' : 
+                            '<span class="badge-inactive ml-10">Inactive</span>'}
+                    </td>
+                    <td>${user.rentals_count}</td>
+                    <td>${user.created_at}</td>
+                    <td>${user.last_login}</td>
+                    <td>
+                        <div class="user-actions">
+                            <button class="btn btn-info btn-sm" onclick="viewUserRentals(${user.id}, '${user.username}')" title="View Rentals">
+                                <i class="fas fa-history"></i>
+                            </button>
+                            <button class="btn btn-warning btn-sm" onclick="resetUserPassword(${user.id})" title="Reset Password" ${user.id === currentUserId ? 'disabled' : ''}>
+                                <i class="fas fa-key"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        async function toggleAdmin(userId, isAdmin) {
+            if (!confirm(`Are you sure you want to ${isAdmin ? 'promote' : 'demote'} this user?`)) {
+                // Reload to reset toggle
+                loadUsers();
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/users/${userId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_admin: isAdmin })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`User ${isAdmin ? 'promoted to admin' : 'demoted from admin'} successfully!`, 'success');
+                    loadUsers();
+                } else {
+                    showNotification(result.error || 'Failed to update user', 'error');
+                    loadUsers();
+                }
+            } catch (error) {
+                showNotification('An error occurred while updating user', 'error');
+                loadUsers();
+            }
+        }
+        
+        async function toggleActive(userId, isActive) {
+            const action = isActive ? 'activate' : 'deactivate';
+            if (!confirm(`Are you sure you want to ${action} this user?`)) {
+                loadUsers();
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/users/${userId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_active: isActive })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`User ${action}d successfully!`, 'success');
+                    loadUsers();
+                } else {
+                    showNotification(result.error || 'Failed to update user', 'error');
+                    loadUsers();
+                }
+            } catch (error) {
+                showNotification('An error occurred while updating user', 'error');
+                loadUsers();
+            }
+        }
+        
+        function viewUserRentals(userId, username) {
+            window.location.href = `/admin/user/${userId}/rentals`;
+        }
+        
+        function resetUserPassword(userId) {
+            const newPassword = prompt('Enter new password for this user:');
+            if (newPassword && newPassword.length >= 6) {
+                alert(`Password would be reset to: ${newPassword}\n\n(In a real application, this would update the database)`);
+                // In production: Call API to reset password
+            } else if (newPassword) {
+                alert('Password must be at least 6 characters long.');
+            }
+        }
+        
+        function showNotification(message, type) {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type} notification`;
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                <span>${message}</span>
+                <button class="close-btn" onclick="this.parentElement.remove()">&times;</button>
+            `;
+            
+            // Style for notification
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 3000;
+                min-width: 300px;
+                animation: slideIn 0.3s ease;
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+        
+        document.addEventListener('DOMContentLoaded', loadUsers);
+        
+        // Auto-refresh every 60 seconds
+        setInterval(loadUsers, 60000);
+    </script>
+</body>
+</html>
