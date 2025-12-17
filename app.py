@@ -1,19 +1,21 @@
 # app.py
+import os
 from flask import Flask, render_template, jsonify, request, redirect, session, url_for
+from flask_migrate import Migrate  # Add this import
 from models import db, User, Car, Rental
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, date as date_type, timedelta
-import os
 
 # Initialize Flask app
 app = Flask(__name__)
-
-# Update the database configuration section
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'your-secret-key-here-change-this-in-production')
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(24))
 app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///car_rental.db').replace('postgres://', 'postgresql://', 1)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-# Initialize database
+
+# Initialize database and migration
 db.init_app(app)
+migrate = Migrate(app, db)  # Add this line
+
 
 # Function to get image URL
 def get_car_image_url(filename):
