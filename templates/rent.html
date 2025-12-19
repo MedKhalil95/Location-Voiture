@@ -12,14 +12,7 @@
         <div class="nav-container">
             <a href="/" class="logo"><i class="fas fa-car"></i> CarRental</a>
             <div class="nav-links">
-                {% if session.user_id %}
-                    <span class="welcome-msg"><i class="fas fa-user"></i> {{ session.username }}</span>
-                    <a href="/my-rentals"><i class="fas fa-history"></i> My Rentals</a>
-                    <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
-                {% else %}
-                    <a href="{{ url_for('login') }}"><i class="fas fa-sign-in-alt"></i> Login</a>
-                    <a href="{{ url_for('register') }}"><i class="fas fa-user-plus"></i> Register</a>
-                {% endif %}
+                <a href="/"><i class="fas fa-arrow-left"></i> Back to Cars</a>
             </div>
         </div>
     </nav>
@@ -164,20 +157,6 @@
                         </button>
                     </div>
                 </form>
-
-                <!-- Rental Status Section -->
-                <div id="rentalStatusSection" class="status-container" {% if not rental_id %}style="display: none;"{% endif %}>
-                    <div class="status-card" id="rentalStatusCard">
-                        <!-- Status will be loaded here -->
-                    </div>
-                    
-                    <div class="my-rentals">
-                        <h4><i class="fas fa-history"></i> My Rental History</h4>
-                        <div id="myRentalsList" class="rentals-list">
-                            <!-- Rental history will be loaded here -->
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </div>

@@ -9,24 +9,14 @@
 </head>
 <body>
     <nav class="navbar">
-        <div class="nav-container">
-            <a href="/" class="logo"><i class="fas fa-car"></i> CarRental</a>
-            <div class="nav-links">
-                {% if session.user_id %}
-                    <span class="welcome-msg"><i class="fas fa-user"></i> {{ session.username }}</span>
-                    <a href="/my-rentals"><i class="fas fa-history"></i> My Rentals</a>
-                    {% if session.is_admin %}
-                        <a href="/admin/dashboard" class="admin-link"><i class="fas fa-user-shield"></i> Admin</a>
-                    {% endif %}
-                    <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
-                {% else %}
-                    <a href="{{ url_for('login') }}"><i class="fas fa-sign-in-alt"></i> Login</a>
-                    <a href="{{ url_for('register') }}"><i class="fas fa-user-plus"></i> Register</a>
-                    <!-- <a href="{{ url_for('admin_login') }}" class="admin-link"><i class="fas fa-user-shield"></i> Admin</a> -->
-                {% endif %}
-            </div>
+    <div class="nav-container">
+        <a href="/" class="logo"><i class="fas fa-car"></i> CarRental</a>
+        <div class="nav-links">
+            <a href="/check-rental"><i class="fas fa-search"></i> Check Rental Status</a>
+            <!-- <a href="/login"><i class="fas fa-sign-in-alt"></i> Admin Login</a> -->
         </div>
-    </nav>
+    </div>
+</nav>
 
     <div class="container">
         <header class="hero">
