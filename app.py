@@ -128,66 +128,58 @@ def get_next_available_date(car_id):
 def init_database():
     with app.app_context():
         try:
+            # Drop all tables and recreate (clears all data!)
+            db.drop_all()
             db.create_all()
-            print("✅ Database tables created/verified")
+            print("✅ Database tables recreated")
             
-            # Create admin user if none exists
-            if User.query.filter_by(is_admin=True).count() == 0:
-                admin = User(
-                    username='admin',
-                    email='admin@example.com',
-                    password=generate_password_hash('admin123'),
-                    is_admin=True,
-                    is_active=True
-                )
-                db.session.add(admin)
-                print("✅ Admin user created")
+            # Create admin user
+            admin = User(
+                username='admin',
+                email='admin@example.com',
+                password=generate_password_hash('admin123'),
+                is_admin=True,
+                is_active=True
+            )
+            db.session.add(admin)
             
-            # Create regular user for testing
-            if User.query.filter_by(is_admin=False).count() == 0:
-                user = User(
-                    username='user',
-                    email='user@example.com',
-                    password=generate_password_hash('user123'),
-                    is_admin=False,
-                    is_active=True
-                )
-                db.session.add(user)
-                print("✅ Regular user created")
-            
-            # Add new cars if none exist
-            if Car.query.count() == 0:
-                sample_cars = [
-                    Car(name='Ford Focus', 
-                        description='Compact and fuel-efficient sedan', 
-                        price_per_day=100.0, 
-                        image_filename='focus.jpg',
-                        available=True),
-                    Car(name='Suzuki Celerio', 
-                        description='Small and economical hatchback', 
-                        price_per_day=80.0, 
-                        image_filename='suzuki-celerio.jpg',
-                        available=True),
-                    Car(name='Citroen C3', 
-                        description='Comfortable French hatchback', 
-                        price_per_day=80.0, 
-                        image_filename='C3.jpg',
-                        available=True),
-                    Car(name='Volkswagen Golf 7', 
-                        description='Premium German hatchback', 
-                        price_per_day=100.0, 
-                        image_filename='golf7.jpg',
-                        available=True),
-                ]
-                db.session.add_all(sample_cars)
-                print("✅ Sample cars created")
+            # Create sample cars
+            sample_cars = [
+                Car(name='Ford Focus', 
+                    description='Compact and fuel-efficient sedan', 
+                    price_per_day=100.0, 
+                    image_filename='focus.jpg',
+                    available=True),
+                Car(name='Suzuki Celerio', 
+                    description='Small and economical hatchback', 
+                    price_per_day=80.0, 
+                    image_filename='suzuki-celerio.jpg',
+                    available=True),
+                Car(name='Citroen C3', 
+                    description='Comfortable French hatchback', 
+                    price_per_day=80.0, 
+                    image_filename='C3.jpg',
+                    available=True),
+                Car(name='Volkswagen Golf 7', 
+                    description='Premium German hatchback', 
+                    price_per_day=100.0, 
+                    image_filename='golf7.jpg',
+                    available=True),
+            ]
+            db.session.add_all(sample_cars)
             
             db.session.commit()
-            print("✅ Database initialization complete!")
+            print("✅ Database initialized with sample data!")
             
         except Exception as e:
             print(f"❌ Error initializing database: {e}")
             db.session.rollback()
+            # Try to create tables if they don't exist
+            try:
+                db.create_all()
+                print("✅ Created tables")
+            except:
+                pass
 
 # =================== PUBLIC ROUTES ===================
 @app.route('/')
@@ -271,10 +263,7 @@ def check_car_availability_api(car_id):
 
 @app.route('/rent/<int:car_id>')
 def rent_car_page(car_id):
-    """Page to rent a specific car (requires login)"""
-    if not is_logged_in():
-        return redirect(f'/login?next=/rent/{car_id}')
-    
+    """Page to rent a specific car (NO login required)"""
     car = Car.query.get_or_404(car_id)
     available_today = is_car_available_today(car.id)
     booked_dates = get_car_booked_dates(car.id)
@@ -296,10 +285,7 @@ def rent_car_page(car_id):
 
 @app.route('/api/rent', methods=['POST'])
 def create_rental_request():
-    """Create a rental request (requires login)"""
-    if not is_logged_in():
-        return jsonify({'success': False, 'error': 'Please login first'}), 401
-    
+    """Create a rental request (NO login required)"""
     try:
         data = request.get_json()
         
@@ -364,8 +350,9 @@ def create_rental_request():
         
         total_price = days * car.price_per_day
         
+        # Create rental without user_id (guest rental)
         rental = Rental(
-            user_id=session['user_id'],
+            user_id=None,  # Guest rental
             car_id=int(data['car_id']),
             start_date=start_date,
             end_date=end_date,
@@ -380,71 +367,169 @@ def create_rental_request():
         db.session.add(rental)
         db.session.commit()
         
-        print(f"✅ Rental created: ID {rental.id} for user {session['user_id']}")
+        print(f"✅ Guest rental created: ID {rental.id} for car {car.name}")
         
         return jsonify({
             'success': True, 
             'message': 'Rental request submitted successfully! Our team will contact you soon.',
-            'rental_id': rental.id
+            'rental_id': rental.id,
+            'tracking_code': f"RENT-{rental.id:06d}"  # Generate tracking code
         })
     except Exception as e:
         db.session.rollback()
         print(f"❌ Error creating rental: {str(e)}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
-# =================== USER RENTAL MANAGEMENT ===================
-@app.route('/api/user/rentals')
-def get_user_rentals():
-    """API for users to view their rental requests"""
-    if not is_logged_in():
-        return jsonify({'success': False, 'error': 'Please login first'}), 401
-    
+# =================== RENTAL STATUS CHECK ===================
+# =================== RENTAL STATUS CHECK BY PHONE ===================
+@app.route('/check-rental')
+def check_rental_page():
+    """Page to check rental status by phone only"""
+    return render_template('check_rental.html')
+
+@app.route('/api/check-rental-by-phone', methods=['POST'])
+def check_rental_by_phone():
+    """API to check all rentals by phone number"""
     try:
-        rentals = Rental.query.filter_by(user_id=session['user_id']).order_by(Rental.created_at.desc()).all()
-        rentals_data = []
+        data = request.get_json()
         
+        if 'phone' not in data or not data['phone']:
+            return jsonify({'success': False, 'error': 'Phone number is required'}), 400
+        
+        # Clean phone number
+        phone = str(data['phone']).strip().replace(' ', '').replace('-', '')
+        
+        # Validate phone format
+        if not phone.isdigit() or len(phone) != 8:
+            return jsonify({'success': False, 'error': 'Phone number must be exactly 8 digits'}), 400
+        
+        # Find all rentals for this phone number
+        rentals = Rental.query.filter(
+            Rental.customer_phone.like(f'%{phone}%')
+        ).order_by(Rental.created_at.desc()).all()
+        
+        if not rentals:
+            return jsonify({
+                'success': True,
+                'message': 'No rentals found for this phone number',
+                'rentals': []
+            })
+        
+        rentals_data = []
         for rental in rentals:
+            car = Car.query.get(rental.car_id)
+            
             rentals_data.append({
                 'id': rental.id,
-                'car': rental.car.name,
-                'car_id': rental.car_id,
-                'car_image': get_car_image_url(rental.car.image_filename),
+                'tracking_code': f"RENT-{rental.id:06d}",
+                'car_name': car.name if car else 'Unknown Car',
+                'car_image': get_car_image_url(car.image_filename) if car else '/static/images/default-car.jpg',
                 'start_date': rental.start_date.strftime('%Y-%m-%d'),
                 'end_date': rental.end_date.strftime('%Y-%m-%d'),
                 'total_price': rental.total_price,
                 'status': rental.status,
+                'status_display': rental.status.capitalize(),
                 'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
-                'admin_notes': rental.admin_notes,
                 'customer_name': rental.customer_name,
                 'customer_phone': rental.customer_phone,
                 'pickup_location': rental.pickup_location,
+                'admin_notes': rental.admin_notes,
                 'days': rental.days,
-                'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
-                'is_future': rental.start_date.date() > date_type.today(),
-                'is_past': rental.end_date.date() < date_type.today()
+                'is_approved': rental.status == 'approved',
+                'is_pending': rental.status == 'pending',
+                'is_rejected': rental.status == 'rejected',
+                'is_completed': rental.status == 'completed',
+                'is_cancelled': rental.status == 'cancelled'
             })
         
-        return jsonify(rentals_data)
+        return jsonify({
+            'success': True,
+            'message': f'Found {len(rentals)} rental(s)',
+            'rentals': rentals_data
+        })
+        
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        print(f"❌ Error checking rental by phone: {str(e)}")
+        return jsonify({'success': False, 'error': str(e)}), 500
 
-@app.route('/my-rentals')
-def my_rentals_page():
-    """Page for users to view their rental history"""
-    if not is_logged_in():
-        return redirect('/login?next=/my-rentals')
-    return render_template('my_rentals.html')
-
-# =================== AUTH ROUTES ===================
+@app.route('/api/get-rental-details', methods=['POST'])
+def get_rental_details():
+    """API to get detailed information for a specific rental"""
+    try:
+        data = request.get_json()
+        
+        if 'rental_id' not in data or not data['rental_id']:
+            return jsonify({'success': False, 'error': 'Rental ID is required'}), 400
+        
+        if 'phone' not in data or not data['phone']:
+            return jsonify({'success': False, 'error': 'Phone number is required'}), 400
+        
+        # Clean inputs
+        rental_id = int(data['rental_id'])
+        phone = str(data['phone']).strip().replace(' ', '').replace('-', '')
+        
+        # Find rental
+        rental = Rental.query.get(rental_id)
+        
+        if not rental:
+            return jsonify({'success': False, 'error': 'Rental not found'}), 404
+        
+        # Verify phone number matches
+        rental_phone = str(rental.customer_phone).strip().replace(' ', '').replace('-', '')
+        
+        if rental_phone != phone:
+            return jsonify({'success': False, 'error': 'Phone number does not match this rental'}), 403
+        
+        # Get car info
+        car = Car.query.get(rental.car_id)
+        
+        rental_data = {
+            'id': rental.id,
+            'tracking_code': f"RENT-{rental.id:06d}",
+            'car_name': car.name if car else 'Unknown Car',
+            'car_image': get_car_image_url(car.image_filename) if car else '/static/images/default-car.jpg',
+            'start_date': rental.start_date.strftime('%Y-%m-%d'),
+            'end_date': rental.end_date.strftime('%Y-%m-%d'),
+            'total_price': rental.total_price,
+            'status': rental.status,
+            'status_display': rental.status.capitalize(),
+            'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
+            'customer_name': rental.customer_name,
+            'customer_phone': rental.customer_phone,
+            'customer_address': rental.customer_address,
+            'pickup_location': rental.pickup_location,
+            'admin_notes': rental.admin_notes or "No notes from admin yet.",
+            'days': rental.days,
+            'is_approved': rental.status == 'approved',
+            'is_pending': rental.status == 'pending',
+            'is_rejected': rental.status == 'rejected',
+            'is_completed': rental.status == 'completed',
+            'is_cancelled': rental.status == 'cancelled'
+        }
+        
+        return jsonify({
+            'success': True,
+            'message': 'Rental details retrieved',
+            'rental': rental_data
+        })
+        
+    except Exception as e:
+        print(f"❌ Error getting rental details: {str(e)}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+# =================== AUTH ROUTES (Admin Only) ===================
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """Login page for users"""
+    """Login page - ONLY for admin access"""
+    # If user is already logged in as admin, redirect to admin dashboard
+    if is_admin():
+        return redirect('/admin/dashboard')
+    
     if request.method == 'POST':
         try:
             data = request.get_json()
             user = User.query.filter_by(email=data['email']).first()
             
-            if user and check_password_hash(user.password, data['password']):
+            if user and check_password_hash(user.password, data['password']) and user.is_admin:
                 session['user_id'] = user.id
                 session['username'] = user.username
                 session['is_admin'] = user.is_admin
@@ -457,118 +542,60 @@ def login():
                     'success': True, 
                     'is_admin': user.is_admin,
                     'username': user.username,
-                    'message': 'Login successful!'
+                    'message': 'Admin login successful!'
                 })
-            
-            return jsonify({'success': False, 'error': 'Invalid email or password'}), 401
-        except Exception as e:
-            return jsonify({'success': False, 'error': str(e)}), 400
-    
-    return render_template('login.html')
-
-@app.route('/register', methods=['GET', 'POST'])
-def register():
-    """Registration page for new users"""
-    if request.method == 'POST':
-        try:
-            data = request.get_json()
-            
-            if User.query.filter_by(email=data['email']).first():
-                return jsonify({'success': False, 'error': 'Email already exists'}), 400
-            
-            if User.query.filter_by(username=data['username']).first():
-                return jsonify({'success': False, 'error': 'Username already exists'}), 400
-            
-            if data['password'] != data.get('confirmPassword', ''):
-                return jsonify({'success': False, 'error': 'Passwords do not match'}), 400
-            
-            user = User(
-                username=data['username'],
-                email=data['email'],
-                password=generate_password_hash(data['password']),
-                is_admin=False,
-                is_active=True
-            )
-            
-            db.session.add(user)
-            db.session.commit()
-            
-            # Auto login after registration
-            session['user_id'] = user.id
-            session['username'] = user.username
-            session['is_admin'] = False
-            
-            return jsonify({'success': True, 'message': 'Registration successful!'})
-        except Exception as e:
-            db.session.rollback()
-            return jsonify({'success': False, 'error': str(e)}), 400
-    
-    return render_template('register.html')
-
-@app.route('/logout')
-def logout():
-    """Logout user"""
-    session.clear()
-    return redirect('/')
-
-# =================== ADMIN ROUTES ===================
-@app.route('/admin/login', methods=['GET', 'POST'])
-def admin_login():
-    """Admin login page (separate from user login)"""
-    if request.method == 'POST':
-        try:
-            data = request.get_json()
-            user = User.query.filter_by(email=data['email']).first()
-            
-            if user and check_password_hash(user.password, data['password']) and user.is_admin:
-                session['user_id'] = user.id
-                session['username'] = user.username
-                session['is_admin'] = True
-                
-                user.last_login = datetime.utcnow()
-                db.session.commit()
-                
-                return jsonify({'success': True, 'message': 'Admin login successful!'})
             
             return jsonify({'success': False, 'error': 'Invalid admin credentials'}), 401
         except Exception as e:
             return jsonify({'success': False, 'error': str(e)}), 400
     
-    return render_template('admin_login.html')
+    return render_template('login.html')
 
+@app.route('/register')
+def register():
+    """Register page - redirects to homepage (users don't need to register)"""
+    return redirect('/')
+
+@app.route('/logout')
+def logout():
+    """Logout user (only for admin)"""
+    session.clear()
+    return redirect('/')
+
+# =================== ADMIN ROUTES ===================
 @app.route('/admin/dashboard')
 def admin_dashboard():
     """Admin dashboard - requires admin login"""
     if not is_admin():
-        return redirect('/admin/login')
+        return redirect('/login')
     return render_template('admin_dashboard.html')
 
 @app.route('/admin/rental-requests')
 def admin_rental_requests():
     """Admin page to view and manage rental requests"""
     if not is_admin():
-        return redirect('/admin/login')
+        return redirect('/login')
     return render_template('admin_rental_requests.html')
 
 @app.route('/admin/cars')
 def admin_cars_page():
     """Admin page to manage cars"""
     if not is_admin():
-        return redirect('/admin/login')
+        return redirect('/login')
     return render_template('admin_cars.html')
 
 @app.route('/admin/users')
 def admin_users_page():
     """Admin page to manage users"""
     if not is_admin():
-        return redirect('/admin/login')
+        return redirect('/login')
     return render_template('admin_users.html')
 
 @app.route('/admin/reports')
 def admin_reports_page():
     """Admin reports page"""
     if not is_admin():
-        return redirect('/admin/login')
+        return redirect('/login')
     return render_template('admin_reports.html')
 
 # =================== ADMIN APIs ===================
@@ -583,10 +610,14 @@ def get_pending_rentals_admin():
         rentals_data = []
         
         for rental in rentals:
+            user_name = rental.user.username if rental.user else "Guest"
+            user_email = rental.user.email if rental.user else "N/A (Guest)"
+            
             rentals_data.append({
                 'id': rental.id,
-                'user': rental.user.username,
-                'user_email': rental.user.email,
+                'tracking_code': f"RENT-{rental.id:06d}",
+                'user': user_name,
+                'user_email': user_email,
                 'car': rental.car.name,
                 'car_id': rental.car_id,
                 'car_image': get_car_image_url(rental.car.image_filename),
@@ -602,7 +633,8 @@ def get_pending_rentals_admin():
                 'pickup_location': rental.pickup_location,
                 'is_future': rental.start_date.date() > date_type.today(),
                 'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
-                'is_past': rental.end_date.date() < date_type.today()
+                'is_past': rental.end_date.date() < date_type.today(),
+                'is_guest': rental.user_id is None
             })
         
         return jsonify(rentals_data)
@@ -620,9 +652,12 @@ def get_all_rentals_admin():
         rentals_data = []
         
         for rental in rentals:
+            user_name = rental.user.username if rental.user else "Guest"
+            
             rentals_data.append({
                 'id': rental.id,
-                'user': rental.user.username,
+                'tracking_code': f"RENT-{rental.id:06d}",
+                'user': user_name,
                 'car': rental.car.name,
                 'car_id': rental.car_id,
                 'start_date': rental.start_date.strftime('%Y-%m-%d'),
@@ -637,7 +672,8 @@ def get_all_rentals_admin():
                 'days': rental.days,
                 'is_future': rental.start_date.date() > date_type.today(),
                 'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
-                'is_past': rental.end_date.date() < date_type.today()
+                'is_past': rental.end_date.date() < date_type.today(),
+                'is_guest': rental.user_id is None
             })
         
         return jsonify(rentals_data)
@@ -885,6 +921,9 @@ def get_admin_stats():
         total_users = User.query.count()
         admin_users = User.query.filter_by(is_admin=True).count()
         
+        # Guest rentals count
+        guest_rentals = Rental.query.filter(Rental.user_id.is_(None)).count()
+        
         # Monthly revenue (approved rentals this month)
         current_month = datetime.utcnow().month
         current_year = datetime.utcnow().year
@@ -905,6 +944,7 @@ def get_admin_stats():
                 'approved': approved_requests,
                 'rejected': rejected_requests,
                 'completed': completed_requests,
+                'guest': guest_rentals,
                 'total': pending_requests + approved_requests + rejected_requests + completed_requests
             },
             'users': {
@@ -939,20 +979,22 @@ def update_rental_status_admin(rental_id):
         if data['status'] not in valid_statuses:
             return jsonify({'success': False, 'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
         
+        old_status = rental.status
         rental.status = data['status']
         
-        if 'notes' in data:
+        if 'notes' in data and data['notes']:
             if rental.admin_notes:
-                rental.admin_notes += f"\n{data['notes']}"
+                rental.admin_notes += f"\n[{datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] {data['notes']}"
             else:
-                rental.admin_notes = data['notes']
+                rental.admin_notes = f"[{datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] {data['notes']}"
         
         db.session.commit()
         
         return jsonify({
             'success': True, 
             'message': f'Rental request {data["status"]} successfully!',
-            'rental_id': rental.id
+            'rental_id': rental.id,
+            'tracking_code': f"RENT-{rental.id:06d}"
         })
     except Exception as e:
         db.session.rollback()

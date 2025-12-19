@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check Rental Status - Car Rental</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .rental-list {
+            margin-top: 20px;
+        }
+        
+        .rental-item {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+            transition: transform 0.2s;
+        }
+        
+        .rental-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+        
+        .rental-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .rental-item-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .rental-item-status {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .rental-item-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .rental-detail {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .rental-detail i {
+            width: 20px;
+            color: #007bff;
+        }
+        
+        .view-details-btn {
+            margin-top: 10px;
+            width: 100%;
+            text-align: center;
+        }
+        
+        .no-rentals {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+        
+        .no-rentals i {
+            font-size: 3rem;
+            color: #ddd;
+            margin-bottom: 15px;
+        }
+        
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .status-approved {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status-rejected {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status-completed {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .status-cancelled {
+            background: #e2e3e5;
+            color: #383d41;
+            border: 1px solid #d6d8db;
+        }
+        
+        .phone-input-group {
+            position: relative;
+        }
+        
+        .phone-example {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 5px;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo"><i class="fas fa-car"></i> CarRental</a>
+            <div class="nav-links">
+                <a href="/"><i class="fas fa-arrow-left"></i> Back to Cars</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="auth-container">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <h2><i class="fas fa-search"></i> Check Your Rentals</h2>
+                    <p>Enter your phone number to view all your rental requests</p>
+                </div>
+                
+                <form id="checkRentalForm">
+                    <div class="form-group phone-input-group">
+                        <label for="phone"><i class="fas fa-phone"></i> Your Phone Number</label>
+                        <input type="tel" id="phone" name="phone" class="form-control" required 
+                               placeholder="Enter the phone number you used for rental (8 digits)" 
+                               pattern="[0-9]{8}"
+                               title="Please enter a valid phone number (exactly 8 digits)">
+                        <span class="phone-example">Example: 12345678</span>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i class="fas fa-search"></i> Find My Rentals
+                    </button>
+                </form>
+                
+                <div class="auth-footer">
+                    <p>Don't have a rental request? <a href="/">Browse cars here</a></p>
+                </div>
+                
+                <div id="statusMessage" class="message-container"></div>
+                
+                <!-- Rentals List Display (hidden by default) -->
+                <div id="rentalsList" class="rental-list" style="display: none;">
+                    <h3><i class="fas fa-list"></i> Your Rental Requests</h3>
+                    <div id="rentalsContainer">
+                        <!-- Rentals will be loaded here -->
+                    </div>
+                </div>
+                
+                <!-- Single Rental Status Display (hidden by default) -->
+                <div id="rentalStatusCard" class="status-card" style="display: none;">
+                    <!-- Single rental status will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('checkRentalForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const submitBtn = this.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            const statusMessage = document.getElementById('statusMessage');
+            const rentalsList = document.getElementById('rentalsList');
+            const rentalStatusCard = document.getElementById('rentalStatusCard');
+            
+            const phone = document.getElementById('phone').value.trim();
+            
+            // Validate phone number
+            const phonePattern = /^\d{8}$/;
+            if (!phonePattern.test(phone)) {
+                statusMessage.innerHTML = `
+                    <div class="alert alert-error">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <span>Phone number must be exactly 8 digits (e.g., 12345678)</span>
+                    </div>
+                `;
+                return;
+            }
+            
+            try {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Searching...';
+                statusMessage.innerHTML = '';
+                rentalsList.style.display = 'none';
+                rentalStatusCard.style.display = 'none';
+                
+                const response = await fetch('/api/check-rental-by-phone', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone: phone })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (result.rentals && result.rentals.length > 0) {
+                        displayRentalsList(result.rentals);
+                        statusMessage.innerHTML = `
+                            <div class="alert alert-success">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Found ${result.rentals.length} rental request(s) for this phone number</span>
+                            </div>
+                        `;
+                    } else {
+                        statusMessage.innerHTML = `
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle"></i>
+                                <span>No rental requests found for this phone number</span>
+                            </div>
+                        `;
+                    }
+                } else {
+                    statusMessage.innerHTML = `
+                        <div class="alert alert-error">
+                            <i class="fas fa-exclamation-circle"></i>
+                            <span>${result.error}</span>
+                        </div>
+                    `;
+                }
+                
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            } catch (error) {
+                statusMessage.innerHTML = `
+                    <div class="alert alert-error">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <span>Network error. Please try again.</span>
+                    </div>
+                `;
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }
+        });
+        
+        function displayRentalsList(rentals) {
+            const rentalsContainer = document.getElementById('rentalsContainer');
+            const rentalsList = document.getElementById('rentalsList');
+            
+            rentalsContainer.innerHTML = '';
+            
+            rentals.forEach(rental => {
+                // Get status class
+                let statusClass = 'status-pending';
+                let statusText = 'Pending';
+                
+                if (rental.is_approved) {
+                    statusClass = 'status-approved';
+                    statusText = 'Approved';
+                } else if (rental.is_rejected) {
+                    statusClass = 'status-rejected';
+                    statusText = 'Rejected';
+                } else if (rental.is_completed) {
+                    statusClass = 'status-completed';
+                    statusText = 'Completed';
+                } else if (rental.is_cancelled) {
+                    statusClass = 'status-cancelled';
+                    statusText = 'Cancelled';
+                }
+                
+                // Format date
+                const rentalDate = new Date(rental.created_at).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric'
+                });
+                
+                // Create rental item
+                const rentalItem = document.createElement('div');
+                rentalItem.className = 'rental-item';
+                rentalItem.innerHTML = `
+                    <div class="rental-item-header">
+                        <div class="rental-item-title">
+                            <i class="fas fa-car"></i>
+                            ${rental.car_name}
+                        </div>
+                        <div class="rental-item-status ${statusClass}">
+                            ${statusText}
+                        </div>
+                    </div>
+                    <div class="rental-item-details">
+                        <div class="rental-detail">
+                            <i class="fas fa-calendar-day"></i>
+                            <span>${rental.start_date} to ${rental.end_date}</span>
+                        </div>
+                        <div class="rental-detail">
+                            <i class="fas fa-money-bill-wave"></i>
+                            <span>tnd${rental.total_price.toFixed(2)}</span>
+                        </div>
+                        <div class="rental-detail">
+                            <i class="fas fa-clock"></i>
+                            <span>${rentalDate}</span>
+                        </div>
+                    </div>
+                    <div class="view-details-btn">
+                        <button class="btn btn-outline btn-sm" onclick="viewRentalDetails(${rental.id})">
+                            <i class="fas fa-eye"></i> View Details
+                        </button>
+                    </div>
+                `;
+                
+                rentalsContainer.appendChild(rentalItem);
+            });
+            
+            rentalsList.style.display = 'block';
+        }
+        
+        function viewRentalDetails(rentalId) {
+            const phone = document.getElementById('phone').value.trim();
+            
+            fetch('/api/get-rental-details', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    rental_id: rentalId,
+                    phone: phone 
+                })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    displayRentalDetails(result.rental);
+                    // Scroll to details
+                    document.getElementById('rentalStatusCard').scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    document.getElementById('statusMessage').innerHTML = `
+                        <div class="alert alert-error">
+                            <i class="fas fa-exclamation-circle"></i>
+                            <span>${result.error}</span>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                document.getElementById('statusMessage').innerHTML = `
+                    <div class="alert alert-error">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <span>Error loading rental details</span>
+                    </div>
+                `;
+            });
+        }
+        
+        function displayRentalDetails(rental) {
+            const statusCard = document.getElementById('rentalStatusCard');
+            
+            // Status badge color
+            let statusColor = 'warning';
+            let statusIcon = 'clock';
+            
+            if (rental.is_approved) {
+                statusColor = 'success';
+                statusIcon = 'check-circle';
+            } else if (rental.is_rejected || rental.is_cancelled) {
+                statusColor = 'error';
+                statusIcon = 'times-circle';
+            } else if (rental.is_completed) {
+                statusColor = 'info';
+                statusIcon = 'flag-checkered';
+            }
+            
+            statusCard.innerHTML = `
+                <div class="status-header">
+                    <h3><i class="fas fa-car"></i> Rental Details</h3>
+                    <div class="status-badge badge-${statusColor}">
+                        <i class="fas fa-${statusIcon}"></i> ${rental.status_display}
+                    </div>
+                </div>
+                
+                <div class="status-details">
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-ticket-alt"></i> Tracking Code:</span>
+                        <span class="status-value">${rental.tracking_code}</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-car"></i> Car:</span>
+                        <span class="status-value">${rental.car_name}</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-user"></i> Customer:</span>
+                        <span class="status-value">${rental.customer_name}</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-phone"></i> Phone:</span>
+                        <span class="status-value">${rental.customer_phone}</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-calendar-day"></i> Rental Period:</span>
+                        <span class="status-value">${rental.start_date} to ${rental.end_date} (${rental.days} days)</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-map-marker-alt"></i> Pickup Location:</span>
+                        <span class="status-value">${rental.pickup_location}</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-home"></i> Address:</span>
+                        <span class="status-value">${rental.customer_address}</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-money-bill-wave"></i> Total Price:</span>
+                        <span class="status-value price-highlight">tnd${rental.total_price.toFixed(2)}</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label"><i class="fas fa-clock"></i> Submitted:</span>
+                        <span class="status-value">${rental.created_at}</span>
+                    </div>
+                </div>
+                
+                ${rental.admin_notes ? `
+                    <div class="admin-notes">
+                        <h4><i class="fas fa-comment-dots"></i> Admin Notes</h4>
+                        <div class="notes-content">${rental.admin_notes}</div>
+                    </div>
+                ` : ''}
+                
+                <div class="status-actions">
+                    <button onclick="hideRentalDetails()" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to List
+                    </button>
+                    ${rental.is_approved ? `
+                        <button class="btn btn-success" disabled>
+                            <i class="fas fa-check"></i> Approved - Ready for Pickup
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+            
+            statusCard.style.display = 'block';
+        }
+        
+        function hideRentalDetails() {
+            document.getElementById('rentalStatusCard').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
