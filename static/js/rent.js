@@ -6,10 +6,33 @@ document.addEventListener('DOMContentLoaded', function() {
     const endDateInput = document.getElementById('end_date');
     const dailyRate = parseFloat(document.querySelector('.price-value').textContent.replace('tnd', ''));
     
+    // Check for prefilled dates from query parameters or default
+    const urlParams = new URLSearchParams(window.location.search);
+    const prefilledStartDate = urlParams.get('start_date');
+    const prefilledEndDate = urlParams.get('end_date');
+    
     // Set min date to today
-    const today = new Date().toISOString().split('T')[0];
-    if (startDateInput) startDateInput.min = today;
-    if (endDateInput) endDateInput.min = today;
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const minDate = tomorrow.toISOString().split('T')[0];
+    if (startDateInput) startDateInput.min = minDate;
+    if (endDateInput) endDateInput.min = minDate;
+    
+    // Set default dates if not prefilled
+    if (prefilledStartDate && prefilledEndDate) {
+        // Use prefilled dates from search
+        startDateInput.value = prefilledStartDate;
+        endDateInput.value = prefilledEndDate;
+    } else {
+        // Default: tomorrow to day after tomorrow
+        const dayAfterTomorrow = new Date(today);
+        dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
+        
+        startDateInput.value = tomorrow.toISOString().split('T')[0];
+        endDateInput.value = dayAfterTomorrow.toISOString().split('T')[0];
+    }
     
     // Date change handlers
     if (startDateInput && endDateInput) {
@@ -23,6 +46,9 @@ document.addEventListener('DOMContentLoaded', function() {
         
         endDateInput.addEventListener('change', updatePriceDisplay);
     }
+    
+    // Initial price calculation
+    updatePriceDisplay();
     
     // Update price display
     function updatePriceDisplay() {
@@ -64,6 +90,22 @@ document.addEventListener('DOMContentLoaded', function() {
             customer_phone: document.getElementById('customer_phone').value,
             customer_address: document.getElementById('customer_address').value
         };
+        
+        // Validate dates
+        const startDate = new Date(formData.start_date);
+        const endDate = new Date(formData.end_date);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        if (startDate < today) {
+            showMessage('Start date cannot be in the past', 'error');
+            return;
+        }
+        
+        if (startDate > endDate) {
+            showMessage('End date must be after start date', 'error');
+            return;
+        }
         
         // Validate phone number
         const phonePattern = /^\d{8}$/;

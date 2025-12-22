@@ -260,11 +260,31 @@ def check_car_availability_api(car_id):
     except Exception as e:
         print(f"Error in check_car_availability_api: {e}")
         return jsonify({'error': str(e)}), 500
-
+    
 @app.route('/rent/<int:car_id>')
 def rent_car_page(car_id):
     """Page to rent a specific car (NO login required)"""
     car = Car.query.get_or_404(car_id)
+    
+    # Get dates from query parameters if provided
+    start_date_param = request.args.get('start_date')
+    end_date_param = request.args.get('end_date')
+    
+    # Validate dates from query parameters
+    prefill_dates = {}
+    if start_date_param and end_date_param:
+        try:
+            start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
+            end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
+            
+            if start_date >= date_type.today() and end_date >= start_date:
+                prefill_dates = {
+                    'start_date': start_date_param,
+                    'end_date': end_date_param
+                }
+        except:
+            pass  # Ignore invalid dates
+    
     available_today = is_car_available_today(car.id)
     booked_dates = get_car_booked_dates(car.id)
     next_available = get_next_available_date(car.id) if booked_dates else None
@@ -281,8 +301,11 @@ def rent_car_page(car_id):
     }
     
     rental_id = request.args.get('rental_id')
-    return render_template('rent.html', car=car_dict, today=date_type.today().strftime('%Y-%m-%d'), rental_id=rental_id)
-
+    return render_template('rent.html', 
+                          car=car_dict, 
+                          today=date_type.today().strftime('%Y-%m-%d'), 
+                          rental_id=rental_id,
+                          prefill_dates=prefill_dates)
 @app.route('/api/rent', methods=['POST'])
 def create_rental_request():
     """Create a rental request (NO login required)"""
@@ -1000,6 +1023,51 @@ def update_rental_status_admin(rental_id):
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
 
+@app.route('/api/cars/available')
+def get_available_cars_for_dates():
+    """API to get cars available for specific dates"""
+    try:
+        start_date_str = request.args.get('start_date')
+        end_date_str = request.args.get('end_date')
+        
+        if not start_date_str or not end_date_str:
+            return jsonify({'error': 'Start date and end date are required'}), 400
+        
+        start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+        end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+        
+        if start_date > end_date:
+            return jsonify({'error': 'Start date must be before end date'}), 400
+        
+        # Check if dates are valid (not in past)
+        today = date_type.today()
+        if start_date < today:
+            return jsonify({'error': 'Start date cannot be in the past'}), 400
+        
+        # Get all cars
+        all_cars = Car.query.all()
+        available_cars = []
+        
+        for car in all_cars:
+            # Check if car is available for the entire period
+            is_available = check_car_availability_for_period(car.id, start_date, end_date)
+            
+            if is_available:
+                available_cars.append({
+                    'id': car.id,
+                    'name': car.name,
+                    'description': car.description,
+                    'price_per_day': car.price_per_day,
+                    'image_url': get_car_image_url(car.image_filename),
+                    'available': True
+                })
+        
+        return jsonify(available_cars)
+        
+    except Exception as e:
+        print(f"Error in get_available_cars_for_dates: {e}")
+        return jsonify({'error': str(e)}), 500
+
 # =================== ERROR HANDLERS ===================
 @app.errorhandler(404)
 def not_found_error(error):
@@ -1013,7 +1081,6 @@ def internal_error(error):
 @app.errorhandler(403)
 def forbidden_error(error):
     return jsonify({'success': False, 'error': 'Forbidden'}), 403
-
 # =================== MAIN ===================
 if __name__ == '__main__':
     # Create necessary directories
