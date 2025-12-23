@@ -213,46 +213,71 @@
         </header> -->
 
         <!-- Date Filter Section -->
-        <div class="date-filter-container">
-            <h3><i class="fas fa-calendar-alt"></i> Select Your Rental Dates</h3>
-            <p>Choose your rental period to see available cars</p>
-            
-            <form id="dateFilterForm" class="date-filter-form">
-                <div class="form-group date-input-group">
-                    <label for="start_date"><i class="far fa-calendar"></i> Start Date</label>
-                    <i class="fas fa-calendar-day"></i>
-                    <input type="date" id="start_date" name="start_date" class="form-control" required>
-                    <div class="days-display" id="startDateDisplay">
-                        <i class="fas fa-info-circle"></i>
-                        <span>Please select a start date</span>
-                    </div>
-                </div>
-                
-                <div class="form-group date-input-group">
-                    <label for="end_date"><i class="far fa-calendar"></i> End Date</label>
-                    <i class="fas fa-calendar-check"></i>
-                    <input type="date" id="end_date" name="end_date" class="form-control" required>
-                    <div class="days-display" id="endDateDisplay">
-                        <i class="fas fa-info-circle"></i>
-                        <span>Please select an end date</span>
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <div class="days-display">
-                        <i class="fas fa-clock"></i>
-                        <span id="totalDays">Rental Period: 0 days</span>
-                    </div>
-                    <div class="filter-actions">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-search"></i> Search Available Cars
-                        </button>
-                        <button type="button" id="resetDates" class="reset-btn">
-                            <i class="fas fa-redo"></i> Reset Dates
-                        </button>
-                    </div>
-                </div>
-            </form>
+        <!-- Date Filter Section -->
+<div class="date-filter-container">
+    <h3><i class="fas fa-calendar-alt"></i> Select Your Rental Details</h3>
+    <p>Choose your rental period and pickup location</p>
+    
+    <form id="dateFilterForm" class="date-filter-form">
+        <div class="form-group date-input-group">
+            <label for="start_date"><i class="far fa-calendar"></i> Start Date</label>
+            <i class="fas fa-calendar-day"></i>
+            <input type="date" id="start_date" name="start_date" class="form-control" required>
+            <div class="days-display" id="startDateDisplay">
+                <i class="fas fa-info-circle"></i>
+                <span>Please select a start date</span>
+            </div>
+        </div>
+        
+        <div class="form-group date-input-group">
+            <label for="end_date"><i class="far fa-calendar"></i> End Date</label>
+            <i class="fas fa-calendar-check"></i>
+            <input type="date" id="end_date" name="end_date" class="form-control" required>
+            <div class="days-display" id="endDateDisplay">
+                <i class="fas fa-info-circle"></i>
+                <span>Please select an end date</span>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="pickup_location"><i class="fas fa-map-marker-alt"></i> Pickup Location</label>
+            <select id="pickup_location" name="pickup_location" class="form-control" required>
+                <option value="">Select pickup location</option>
+                <option value="Main Office - Downtown">Main Office - Downtown</option>
+                <option value="Airport Branch">Airport Branch</option>
+                <option value="City Center">City Center</option>
+                <option value="North Station">North Station</option>
+                <option value="Other">Other (please specify in address)</option>
+            </select>
+            <small class="form-text">Where would you like to pick up the car?</small>
+        </div>
+        
+        <div class="form-group">
+            <div class="days-display">
+                <i class="fas fa-clock"></i>
+                <span id="totalDays">Rental Period: 0 days</span>
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-search"></i> Search Available Cars
+                </button>
+                <button type="button" id="resetDates" class="reset-btn">
+                    <i class="fas fa-redo"></i> Reset
+                </button>
+            </div>
+        </div>
+    </form>
+    
+    <div id="filterInfo" class="filter-info" style="display: none;">
+        <i class="fas fa-filter"></i>
+        <div>
+            <strong>Showing cars available from <span id="filterStartDate"></span> to <span id="filterEndDate"></span></strong>
+            <p id="filterMessage">Loading cars for selected period...</p>
+            <p><i class="fas fa-map-marker-alt"></i> Pickup: <span id="filterPickupLocation"></span></p>
+        </div>
+    </div>
+</div>
+    </form>
             
             <div id="filterInfo" class="filter-info" style="display: none;">
                 <i class="fas fa-filter"></i>
@@ -403,90 +428,93 @@
         }
         
         async function loadCars(filterDates = false) {
-            const startDate = document.getElementById('start_date').value;
-            const endDate = document.getElementById('end_date').value;
-            
-            try {
-                showLoading();
-                
-                let url = '/api/cars';
-                if (filterDates && startDate && endDate) {
-                    url = `/api/cars/available?start_date=${startDate}&end_date=${endDate}`;
-                }
-                
-                const response = await fetch(url);
-                if (!response.ok) {
-                    throw new Error(`Failed to load cars: ${response.status}`);
-                }
-                
-                const cars = await response.json();
-                
-                if (filterDates) {
-                    showFilterInfo(startDate, endDate);
-                    updateCarsSubtitle(startDate, endDate);
-                    displayFilteredCars(cars, startDate, endDate);
-                } else {
-                    hideFilterInfo();
-                    updateCarsSubtitle();
-                    displayCars(cars);
-                }
-                
-            } catch (error) {
-                console.error('Error loading cars:', error);
-                showError(error.message);
-            } finally {
-                hideLoading();
-            }
+    const startDate = document.getElementById('start_date').value;
+    const endDate = document.getElementById('end_date').value;
+    const pickupLocation = document.getElementById('pickup_location').value;
+    
+    try {
+        showLoading();
+        
+        let url = '/api/cars';
+        if (filterDates && startDate && endDate) {
+            url = `/api/cars/available?start_date=${startDate}&end_date=${endDate}`;
         }
         
-        function showFilterInfo(startDate, endDate) {
-            const filterInfo = document.getElementById('filterInfo');
-            const filterStartDate = document.getElementById('filterStartDate');
-            const filterEndDate = document.getElementById('filterEndDate');
-            const filterMessage = document.getElementById('filterMessage');
-            
-            const startFormatted = new Date(startDate).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric'
-            });
-            
-            const endFormatted = new Date(endDate).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric'
-            });
-            
-            filterStartDate.textContent = startFormatted;
-            filterEndDate.textContent = endFormatted;
-            
-            const start = new Date(startDate);
-            const end = new Date(endDate);
-            const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
-            
-            filterMessage.textContent = `Showing cars available for ${days} day${days !== 1 ? 's' : ''}`;
-            
-            filterInfo.style.display = 'flex';
-            filterInfo.classList.add('filter-active');
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`Failed to load cars: ${response.status}`);
         }
+        
+        const cars = await response.json();
+        
+        if (filterDates) {
+            showFilterInfo(startDate, endDate, pickupLocation);
+            updateCarsSubtitle(startDate, endDate, pickupLocation);
+            displayFilteredCars(cars, startDate, endDate, pickupLocation);
+        } else {
+            hideFilterInfo();
+            updateCarsSubtitle();
+            displayCars(cars);
+        }
+        
+    } catch (error) {
+        console.error('Error loading cars:', error);
+        showError(error.message);
+    } finally {
+        hideLoading();
+    }
+}
+
+        function showFilterInfo(startDate, endDate, pickupLocation) {
+                const filterInfo = document.getElementById('filterInfo');
+                const filterStartDate = document.getElementById('filterStartDate');
+                const filterEndDate = document.getElementById('filterEndDate');
+                const filterPickupLocation = document.getElementById('filterPickupLocation');
+                const filterMessage = document.getElementById('filterMessage');
+                
+                const startFormatted = new Date(startDate).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric'
+                });
+                
+                const endFormatted = new Date(endDate).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric'
+                });
+                
+                filterStartDate.textContent = startFormatted;
+                filterEndDate.textContent = endFormatted;
+                filterPickupLocation.textContent = pickupLocation;
+                
+                const start = new Date(startDate);
+                const end = new Date(endDate);
+                const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+                
+                filterMessage.textContent = `Showing cars available for ${days} day${days !== 1 ? 's' : ''}`;
+                
+                filterInfo.style.display = 'flex';
+                filterInfo.classList.add('filter-active');
+            }
         
         function hideFilterInfo() {
             document.getElementById('filterInfo').style.display = 'none';
             document.getElementById('filterInfo').classList.remove('filter-active');
         }
         
-        function updateCarsSubtitle(startDate = null, endDate = null) {
-            const subtitle = document.getElementById('carsSubtitle');
-            
-            if (startDate && endDate) {
-                const start = new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                const end = new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                subtitle.textContent = `Cars available from ${start} to ${end}`;
-            } else {
-                subtitle.textContent = 'Select from our collection of reliable and comfortable vehicles';
-            }
-        }
+        function updateCarsSubtitle(startDate = null, endDate = null, pickupLocation = null) {
+    const subtitle = document.getElementById('carsSubtitle');
+    
+    if (startDate && endDate && pickupLocation) {
+        const start = new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const end = new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        subtitle.textContent = `Cars available from ${start} to ${end} • Pickup: ${pickupLocation}`;
+    } else {
+        subtitle.textContent = 'Select from our collection of reliable and comfortable vehicles';
+    }
+}
         
     
-function displayFilteredCars(cars, startDate, endDate) {
+function displayFilteredCars(cars, startDate, endDate, pickupLocation) {
     const container = document.getElementById('carsContainer');
     const noCarsFiltered = document.getElementById('noCarsFiltered');
     const loading = document.getElementById('loading');
@@ -529,6 +557,10 @@ function displayFilteredCars(cars, startDate, endDate) {
                         <i class="fas fa-calendar-alt"></i>
                         ${days} day${days !== 1 ? 's' : ''} rental
                     </div>
+                    <div class="rental-location">
+                        <i class="fas fa-map-marker-alt"></i>
+                        Pickup: ${pickupLocation}
+                    </div>
                     <div class="price-total">
                         <i class="fas fa-tag"></i>
                         Total: <strong>${totalPrice.toFixed(2)} DT</strong>
@@ -536,7 +568,7 @@ function displayFilteredCars(cars, startDate, endDate) {
                 </div>
                 
                 <div class="car-footer">
-                    <a href="/rent/${car.id}?start_date=${startDate}&end_date=${endDate}" class="btn btn-primary btn-rent">
+                    <a href="/rent/${car.id}?start_date=${startDate}&end_date=${endDate}&pickup_location=${encodeURIComponent(pickupLocation)}" class="btn btn-primary btn-rent">
                         <i class="fas fa-calendar-check"></i> Rent Now
                     </a>
                 </div>
@@ -706,6 +738,14 @@ function displayFilteredCars(cars, startDate, endDate) {
             // Form submission
             document.getElementById('dateFilterForm').addEventListener('submit', function(e) {
                 e.preventDefault();
+                
+                // Validate pickup location
+                const pickupLocation = document.getElementById('pickup_location').value;
+                if (!pickupLocation) {
+                    alert('Please select a pickup location');
+                    return;
+                }
+                
                 if (validateDates()) {
                     loadCars(true);
                 }

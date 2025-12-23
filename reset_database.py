@@ -49,6 +49,20 @@ def reset_database():
                 image_filename='golf7.jpg',
                 available=True
             ),
+            Car(
+                name='Peugeot 208',
+                description='Stylish and efficient hatchback', 
+                price_per_day=120, 
+                image_filename='peugeot208.jpg',
+                available=True
+            ),
+            Car(
+                name='Hyundai i10',
+                description='Compact and economical hatchback', 
+                price_per_day=100, 
+                image_filename='hyundai-i10.jpg',
+                available=True
+            )
         ]
         
         db.session.add_all(cars)

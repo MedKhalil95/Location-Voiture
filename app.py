@@ -1,6 +1,6 @@
 # app.py
 import os
-from flask import Flask, render_template, jsonify, request, redirect, session, url_for
+from flask import Flask, render_template, jsonify, request, redirect, session, url_for, flash
 from flask_migrate import Migrate
 from models import db, User, Car, Rental
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -8,6 +8,7 @@ from datetime import datetime, date as date_type, timedelta
 import logging
 from werkzeug.utils import secure_filename
 from datetime import datetime, date as date_type, timedelta
+
 # Initialize Flask app
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(24))
@@ -185,6 +186,16 @@ def init_database():
                     price_per_day=100.0, 
                     image_filename='golf7.jpg',
                     available=True),
+                Car(name='Peugeot 208',
+                    description='Stylish and efficient hatchback', 
+                    price_per_day=120.0, 
+                    image_filename='peugeot208.jpg',
+                    available=True),
+                Car(name='Hyundai i10',
+                    description='Compact and economical hatchback', 
+                    price_per_day=100.0, 
+                    image_filename='hyundai-i10.jpg',
+                    available=True)
             ]
             db.session.add_all(sample_cars)
             
@@ -283,49 +294,55 @@ def check_car_availability_api(car_id):
     
 @app.route('/rent/<int:car_id>')
 def rent_car_page(car_id):
-    """Page to rent a specific car (NO login required)"""
+    """Page to rent a specific car with pre-selected dates and location"""
     car = Car.query.get_or_404(car_id)
     
-    # Get dates from query parameters if provided
+    # Get dates and pickup location from query parameters
     start_date_param = request.args.get('start_date')
     end_date_param = request.args.get('end_date')
+    pickup_location_param = request.args.get('pickup_location')
     
-    # Validate dates from query parameters
-    prefill_dates = {}
-    if start_date_param and end_date_param:
-        try:
-            start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
-            end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
-            
-            if start_date >= date_type.today() and end_date >= start_date:
-                prefill_dates = {
-                    'start_date': start_date_param,
-                    'end_date': end_date_param
-                }
-        except:
-            pass  # Ignore invalid dates
+    # Validate required parameters
+    if not start_date_param or not end_date_param or not pickup_location_param:
+        flash('Please select rental dates and pickup location first')
+        return redirect('/')
     
-    available_today = is_car_available_today(car.id)
-    booked_dates = get_car_booked_dates(car.id)
-    next_available = get_next_available_date(car.id) if booked_dates else None
-    
-    car_dict = {
-        'id': car.id,
-        'name': car.name,
-        'description': car.description,
-        'price_per_day': car.price_per_day,
-        'image_url': get_car_image_url(car.image_filename),
-        'available': available_today,
-        'booked_dates': booked_dates,
-        'next_available_date': next_available
-    }
-    
-    rental_id = request.args.get('rental_id')
-    return render_template('rent.html', 
-                          car=car_dict, 
-                          today=date_type.today().strftime('%Y-%m-%d'), 
-                          rental_id=rental_id,
-                          prefill_dates=prefill_dates)
+    try:
+        start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
+        end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
+        
+        if start_date < date_type.today():
+            flash('Start date cannot be in the past')
+            return redirect('/')
+        
+        if start_date > end_date:
+            flash('End date must be after start date')
+            return redirect('/')
+        
+        # Calculate days and total price
+        days = (end_date - start_date).days + 1
+        total_price = days * car.price_per_day
+        
+        car_dict = {
+            'id': car.id,
+            'name': car.name,
+            'description': car.description,
+            'price_per_day': car.price_per_day,
+            'image_url': get_car_image_url(car.image_filename),
+        }
+        
+        return render_template('rent.html', 
+                              car=car_dict, 
+                              start_date=start_date_param,
+                              end_date=end_date_param,
+                              pickup_location=pickup_location_param,
+                              days=days,
+                              total_price=f"{total_price:.2f}")
+        
+    except Exception as e:
+        print(f"Error in rent_car_page: {e}")
+        flash('Invalid rental parameters')
+        return redirect('/')
 @app.route('/api/rent', methods=['POST'])
 def create_rental_request():
     """Create a rental request (NO login required)"""
