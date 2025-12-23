@@ -771,10 +771,17 @@ def update_car_admin(car_id):
     try:
         car = Car.query.get_or_404(car_id)
         
+        # Debug print
+        print(f"🔍 Debug - Updating car {car_id}")
+        print(f"  Content-Type: {request.content_type}")
+        print(f"  Has files: {bool(request.files)}")
+        print(f"  Form data: {request.form}")
+        
         # Check if request contains files (multipart/form-data)
-        if request.files:
+        if 'multipart/form-data' in request.content_type:
             image_file = request.files.get('image')
             if image_file:
+                print(f"  Image file received: {image_file.filename}")
                 # Delete old image if exists
                 if car.image_filename:
                     old_image_path = os.path.join(app.config['UPLOAD_FOLDER'], car.image_filename)
@@ -783,22 +790,30 @@ def update_car_admin(car_id):
                 
                 # Save new image
                 car.image_filename = save_uploaded_file(image_file)
+                print(f"  New image saved: {car.image_filename}")
             
             # Get other form data
             if 'name' in request.form:
                 car.name = request.form.get('name')
+                print(f"  Name updated: {car.name}")
+            
             if 'description' in request.form:
                 car.description = request.form.get('description')
+                print(f"  Description updated")
+            
             if 'price_per_day' in request.form:
                 try:
                     new_price = float(request.form.get('price_per_day'))
                     if new_price <= 0:
                         return jsonify({'success': False, 'error': 'Price must be greater than 0'}), 400
                     car.price_per_day = new_price
+                    print(f"  Price updated: {car.price_per_day}")
                 except ValueError:
                     return jsonify({'success': False, 'error': 'Invalid price format'}), 400
+            
             if 'available' in request.form:
                 car.available = request.form.get('available') == 'true'
+                print(f"  Available updated: {car.available}")
         else:
             # JSON request for backward compatibility
             data = request.get_json()
@@ -818,6 +833,7 @@ def update_car_admin(car_id):
                 car.available = bool(data['available'])
         
         db.session.commit()
+        print(f"✅ Car {car_id} updated successfully")
         
         return jsonify({
             'success': True, 
@@ -833,8 +849,8 @@ def update_car_admin(car_id):
         })
     except Exception as e:
         db.session.rollback()
+        print(f"❌ Error updating car: {str(e)}")
         return jsonify({'success': False, 'error': str(e)}), 500
-
 @app.route('/api/admin/cars/<int:car_id>', methods=['DELETE'])
 def delete_car_admin(car_id):
     """API to delete a car"""
@@ -879,7 +895,7 @@ def add_car_admin():
             image_file = request.files.get('image')
             image_filename = save_uploaded_file(image_file) if image_file else None
             
-            # Get other form data
+            # Get other form data - fix the field names
             name = request.form.get('name')
             description = request.form.get('description')
             price_per_day = request.form.get('price_per_day')
@@ -893,15 +909,21 @@ def add_car_admin():
             available = data.get('available', True)
             image_filename = data.get('image_filename')
         
-        # Validation
-        required_fields = ['name', 'description', 'price_per_day']
-        missing_fields = [field for field in required_fields if not locals().get(field)]
+        # Debug print
+        print(f"🔍 Debug - Received data:")
+        print(f"  Name: {name}")
+        print(f"  Description: {description}")
+        print(f"  Price: {price_per_day}")
+        print(f"  Available: {available}")
+        print(f"  Image filename: {image_filename}")
         
-        if missing_fields:
-            return jsonify({
-                'success': False, 
-                'error': f'Missing required fields: {", ".join(missing_fields)}'
-            }), 400
+        # Validation - use correct variable names
+        if not name:
+            return jsonify({'success': False, 'error': 'Car name is required'}), 400
+        if not description:
+            return jsonify({'success': False, 'error': 'Description is required'}), 400
+        if not price_per_day:
+            return jsonify({'success': False, 'error': 'Price per day is required'}), 400
         
         try:
             price = float(price_per_day)
@@ -921,6 +943,8 @@ def add_car_admin():
         db.session.add(car)
         db.session.commit()
         
+        print(f"✅ Car added successfully: {car.name} (ID: {car.id})")
+        
         return jsonify({
             'success': True, 
             'message': 'Car added successfully!',
@@ -935,8 +959,9 @@ def add_car_admin():
         })
     except Exception as e:
         db.session.rollback()
-        print(f"Error adding car: {str(e)}")
+        print(f"❌ Error adding car: {str(e)}")
         return jsonify({'success': False, 'error': str(e)}), 500
+    
 @app.route('/api/admin/rentals/<int:rental_id>/status', methods=['PUT'])
 def update_rental_status_admin(rental_id):
     """API to approve/reject rental requests"""

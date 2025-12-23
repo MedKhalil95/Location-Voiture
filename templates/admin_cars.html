@@ -909,14 +909,34 @@ async function saveCar(event) {
         carData.append('image', selectedFile);
     }
     
+    // Debug: Log FormData contents
+    console.log('📤 FormData contents:');
+    for (let pair of carData.entries()) {
+        console.log(pair[0] + ': ' + pair[1]);
+    }
+    
     // Validation
-    if (!carData.get('name') || !carData.get('description') || !carData.get('price_per_day')) {
-        showNotification('Please fill in all required fields', 'error');
+    const name = carData.get('name');
+    const description = carData.get('description');
+    const price = carData.get('price_per_day');
+    
+    if (!name) {
+        showNotification('Car name is required', 'error');
         return;
     }
     
-    const price = parseFloat(carData.get('price_per_day'));
-    if (isNaN(price) || price <= 0) {
+    if (!description) {
+        showNotification('Description is required', 'error');
+        return;
+    }
+    
+    if (!price) {
+        showNotification('Price per day is required', 'error');
+        return;
+    }
+    
+    const priceNum = parseFloat(price);
+    if (isNaN(priceNum) || priceNum <= 0) {
         showNotification('Price must be greater than 0', 'error');
         return;
     }
@@ -933,13 +953,18 @@ async function saveCar(event) {
         
         const method = currentCarId ? 'PUT' : 'POST';
         
+        console.log(`📡 Sending ${method} request to ${url}`);
+        
         const response = await fetch(url, {
             method: method,
             body: carData
             // Note: Don't set Content-Type header for FormData, browser will set it with boundary
         });
         
+        console.log(`📥 Response status: ${response.status}`);
+        
         const result = await response.json();
+        console.log('📥 Response data:', result);
         
         if (result.success) {
             showNotification(result.message, 'success');
@@ -949,8 +974,8 @@ async function saveCar(event) {
             showNotification(result.error || 'Failed to save car', 'error');
         }
     } catch (error) {
-        console.error('Save error:', error);
-        showNotification('An error occurred while saving car', 'error');
+        console.error('❌ Save error:', error);
+        showNotification('An error occurred while saving car: ' + error.message, 'error');
     } finally {
         saveBtn.disabled = false;
         saveBtn.innerHTML = originalText;
