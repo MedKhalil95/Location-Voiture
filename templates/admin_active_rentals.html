@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Active Rentals - Admin Panel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Add the same styles from admin_cars.html for consistency */
+        .admin-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .admin-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .admin-header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .active-rentals-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .rental-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            border-left: 4px solid #007bff;
+        }
+        
+        .rental-card.active {
+            border-left-color: #28a745;
+        }
+        
+        .rental-card.future {
+            border-left-color: #ffc107;
+        }
+        
+        .rental-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .rental-id {
+            font-weight: bold;
+            color: #333;
+            font-size: 1.1em;
+        }
+        
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-future {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .car-info {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        
+        .car-thumbnail {
+            width: 80px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        
+        .customer-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .info-item {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        
+        .info-item i {
+            color: #6c757d;
+            width: 20px;
+        }
+        
+        .rental-dates {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #e8f4ff;
+            border-radius: 6px;
+        }
+        
+        .date-item {
+            text-align: center;
+        }
+        
+        .date-item i {
+            color: #007bff;
+            margin-bottom: 5px;
+        }
+        
+        .rental-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+        
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background: #138496;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2000;
+            min-width: 300px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            animation: slideIn 0.3s ease;
+        }
+        
+        .notification.success {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .notification.error {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar" style="background: #2c3e50; padding: 15px 0;">
+        <div class="nav-container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo" style="color: white; font-size: 1.5em; font-weight: bold; text-decoration: none;">
+                <i class="fas fa-user-shield"></i> Admin Panel
+            </a>
+            <div class="nav-links" style="display: flex; gap: 20px;">
+                <a href="{{ url_for('admin_dashboard') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a>
+                <a href="{{ url_for('admin_rental_requests') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-clipboard-list"></i> Pending
+                </a>
+                <a href="/admin/active-rentals" style="color: white; background: rgba(255,255,255,0.1); text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-car"></i> Active Rentals
+                </a>
+                <a href="{{ url_for('admin_cars_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-car"></i> Cars
+                </a>
+                <a href="{{ url_for('logout') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1><i class="fas fa-car"></i> Active Rentals Management</h1>
+            <p>View and manage all active and upcoming rental bookings</p>
+        </div>
+
+        <div class="header-actions">
+            <div>
+                <button class="btn btn-primary" onclick="loadActiveRentals()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+                <a href="{{ url_for('admin_rental_requests') }}" class="btn btn-info">
+                    <i class="fas fa-clipboard-list"></i> View Pending Requests
+                </a>
+            </div>
+            <div class="stats">
+                <span id="activeCount">0 active</span> | 
+                <span id="futureCount">0 upcoming</span> | 
+                <span id="totalCount">0 total</span>
+            </div>
+        </div>
+
+        <div id="activeRentalsContainer" class="active-rentals-grid">
+            <!-- Active rentals will be loaded here -->
+        </div>
+        
+        <div id="loadingRentals" class="loading">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading active rentals...</p>
+        </div>
+        
+        <div id="noRentals" class="no-data" style="display: none;">
+            <i class="fas fa-car fa-3x"></i>
+            <h3>No Active Rentals</h3>
+            <p>There are no active or upcoming rentals at the moment.</p>
+        </div>
+    </div>
+
+    <!-- Rejection Modal -->
+    <div id="rejectModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Reject Rental</h2>
+                <button class="close-btn" onclick="closeRejectModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to reject this rental? The car will become available again.</p>
+                <div class="form-group">
+                    <label for="rejectReason">Reason for rejection (optional):</label>
+                    <textarea id="rejectReason" class="form-control" rows="3" 
+                              placeholder="Enter reason for rejection..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-secondary" onclick="closeRejectModal()">Cancel</button>
+                    <button class="btn btn-danger" onclick="confirmReject()">Reject Rental</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRejectRentalId = null;
+        
+        async function loadActiveRentals() {
+            try {
+                document.getElementById('loadingRentals').style.display = 'block';
+                document.getElementById('noRentals').style.display = 'none';
+                
+                const response = await fetch('/api/admin/active-rentals');
+                
+                if (response.status === 403) {
+                    window.location.href = '/admin/login';
+                    return;
+                }
+                
+                if (!response.ok) {
+                    throw new Error(`Failed to load rentals: ${response.status}`);
+                }
+                
+                const rentals = await response.json();
+                displayActiveRentals(rentals);
+                updateStats(rentals);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showNotification('Failed to load active rentals. Please try again.', 'error');
+            } finally {
+                document.getElementById('loadingRentals').style.display = 'none';
+            }
+        }
+        
+        function displayActiveRentals(rentals) {
+            const container = document.getElementById('activeRentalsContainer');
+            const noRentals = document.getElementById('noRentals');
+            
+            if (!rentals || rentals.length === 0) {
+                container.innerHTML = '';
+                if (noRentals) noRentals.style.display = 'block';
+                return;
+            }
+            
+            if (noRentals) noRentals.style.display = 'none';
+            
+            container.innerHTML = rentals.map(rental => `
+                <div class="rental-card ${rental.is_active ? 'active' : 'future'}">
+                    <div class="rental-header">
+                        <div class="rental-id">
+                            <i class="fas fa-hashtag"></i> ${rental.tracking_code}
+                        </div>
+                        <span class="status-badge ${rental.is_active ? 'status-active' : 'status-future'}">
+                            ${rental.is_active ? 'ACTIVE' : 'UPCOMING'}
+                        </span>
+                    </div>
+                    
+                    <div class="car-info">
+                        <img src="${rental.car_image}" alt="${rental.car_name}" 
+                             class="car-thumbnail"
+                             onerror="this.src='/static/images/default-car.jpg'">
+                        <div>
+                            <h4>${rental.car_name}</h4>
+                            <p><strong>tnd${rental.total_price}</strong> for ${rental.days} days</p>
+                        </div>
+                    </div>
+                    
+                    <div class="customer-info">
+                        <div class="info-item">
+                            <i class="fas fa-user"></i>
+                            <div>
+                                <strong>Customer:</strong>
+                                <span>${rental.customer_name}</span>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <i class="fas fa-phone"></i>
+                            <div>
+                                <strong>Phone:</strong>
+                                <a href="tel:${rental.customer_phone}">${rental.customer_phone}</a>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <div>
+                                <strong>Pickup:</strong>
+                                <span>${rental.pickup_location}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="rental-dates">
+                        <div class="date-item">
+                            <i class="fas fa-calendar-day"></i>
+                            <div>
+                                <strong>Start</strong>
+                                <p>${rental.start_date}</p>
+                            </div>
+                        </div>
+                        <div class="date-item">
+                            <i class="fas fa-calendar-check"></i>
+                            <div>
+                                <strong>End</strong>
+                                <p>${rental.end_date}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${rental.admin_notes ? `
+                        <div class="info-item">
+                            <i class="fas fa-sticky-note"></i>
+                            <div>
+                                <strong>Admin Notes:</strong>
+                                <p style="font-size: 12px; color: #666;">${rental.admin_notes}</p>
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    <div class="rental-actions">
+                        <button class="btn btn-info" onclick="contactCustomer('${rental.customer_phone}', '${rental.customer_name}')">
+                            <i class="fas fa-phone"></i> Contact
+                        </button>
+                        <button class="btn btn-danger" onclick="showRejectModal(${rental.id})">
+                            <i class="fas fa-times"></i> Reject
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function updateStats(rentals) {
+            const activeCount = rentals.filter(r => r.is_active).length;
+            const futureCount = rentals.filter(r => r.is_future).length;
+            
+            document.getElementById('activeCount').textContent = `${activeCount} active`;
+            document.getElementById('futureCount').textContent = `${futureCount} upcoming`;
+            document.getElementById('totalCount').textContent = `${rentals.length} total`;
+        }
+        
+        function showRejectModal(rentalId) {
+            currentRejectRentalId = rentalId;
+            document.getElementById('rejectReason').value = '';
+            document.getElementById('rejectModal').style.display = 'flex';
+        }
+        
+        function closeRejectModal() {
+            currentRejectRentalId = null;
+            document.getElementById('rejectModal').style.display = 'none';
+        }
+        
+        async function confirmReject() {
+            if (!currentRejectRentalId) return;
+            
+            const reason = document.getElementById('rejectReason').value;
+            
+            try {
+                const response = await fetch(`/api/admin/rentals/${currentRejectRentalId}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        status: 'rejected', 
+                        notes: reason || 'Rental rejected by admin' 
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification('Rental rejected successfully! Car is now available again.', 'success');
+                    closeRejectModal();
+                    loadActiveRentals();
+                } else {
+                    showNotification(result.error || 'Failed to reject rental', 'error');
+                }
+            } catch (error) {
+                showNotification('An error occurred while rejecting rental', 'error');
+            }
+        }
+        
+        function contactCustomer(phone, name) {
+            alert(`Contact ${name} at: ${phone}\n\nClick OK to call or copy the number.`);
+        }
+        
+        function showNotification(message, type) {
+            document.querySelectorAll('.notification').forEach(n => n.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                <span>${message}</span>
+                <button class="close-btn" onclick="this.parentElement.remove()" style="margin-left: auto; background: none; border: none; color: inherit; cursor: pointer;">&times;</button>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+        
+        // Event Listeners
+        document.addEventListener('DOMContentLoaded', loadActiveRentals);
+        
+        document.getElementById('rejectModal').addEventListener('click', function(event) {
+            if (event.target === this) {
+                closeRejectModal();
+            }
+        });
+        
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeRejectModal();
+            }
+        });
+        
+        // Auto-refresh every 30 seconds
+        setInterval(loadActiveRentals, 30000);
+    </script>
+</body>
+</html>

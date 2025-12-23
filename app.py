@@ -6,7 +6,8 @@ from models import db, User, Car, Rental
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, date as date_type, timedelta
 import logging
-
+from werkzeug.utils import secure_filename
+from datetime import datetime, date as date_type, timedelta
 # Initialize Flask app
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(24))
@@ -19,7 +20,26 @@ migrate = Migrate(app, db)
 
 # Enable logging
 logging.basicConfig(level=logging.DEBUG)
+app.config['UPLOAD_FOLDER'] = 'static/images'
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'webp' , 'jfif' , 'bmp', 'tiff', 'svg', 'heic', 'avif', 'apng', 'raw', 'ico', 'pdf', 'eps'}
 
+def allowed_file(filename):
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in app.config['ALLOWED_EXTENSIONS']
+
+def save_uploaded_file(file):
+    if file and allowed_file(file.filename):
+        # Generate unique filename
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        original_name = secure_filename(file.filename)
+        filename = f"{timestamp}_{original_name}"
+        
+        # Save file
+        file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(file_path)
+        return filename
+    return None
 # Function to get image URL
 def get_car_image_url(filename):
     """Generate URL for car image"""
@@ -620,6 +640,12 @@ def admin_reports_page():
     if not is_admin():
         return redirect('/login')
     return render_template('admin_reports.html')
+@app.route('/admin/active-rentals')
+def admin_active_rentals_page():
+    """Admin page to view and manage active rentals"""
+    if not is_admin():
+        return redirect('/login')
+    return render_template('admin_active_rentals.html')
 
 # =================== ADMIN APIs ===================
 @app.route('/api/admin/pending-rentals')
@@ -738,31 +764,58 @@ def get_all_cars_admin():
 
 @app.route('/api/admin/cars/<int:car_id>', methods=['PUT'])
 def update_car_admin(car_id):
-    """API to update car information (including price)"""
+    """API to update car information with optional file upload"""
     if not is_admin():
         return jsonify({'success': False, 'error': 'Admin access required'}), 403
     
     try:
         car = Car.query.get_or_404(car_id)
-        data = request.get_json()
         
-        if 'name' in data:
-            car.name = data['name']
-        
-        if 'description' in data:
-            car.description = data['description']
-        
-        if 'price_per_day' in data:
-            try:
-                new_price = float(data['price_per_day'])
-                if new_price <= 0:
-                    return jsonify({'success': False, 'error': 'Price must be greater than 0'}), 400
-                car.price_per_day = new_price
-            except ValueError:
-                return jsonify({'success': False, 'error': 'Invalid price format'}), 400
-        
-        if 'available' in data:
-            car.available = bool(data['available'])
+        # Check if request contains files (multipart/form-data)
+        if request.files:
+            image_file = request.files.get('image')
+            if image_file:
+                # Delete old image if exists
+                if car.image_filename:
+                    old_image_path = os.path.join(app.config['UPLOAD_FOLDER'], car.image_filename)
+                    if os.path.exists(old_image_path):
+                        os.remove(old_image_path)
+                
+                # Save new image
+                car.image_filename = save_uploaded_file(image_file)
+            
+            # Get other form data
+            if 'name' in request.form:
+                car.name = request.form.get('name')
+            if 'description' in request.form:
+                car.description = request.form.get('description')
+            if 'price_per_day' in request.form:
+                try:
+                    new_price = float(request.form.get('price_per_day'))
+                    if new_price <= 0:
+                        return jsonify({'success': False, 'error': 'Price must be greater than 0'}), 400
+                    car.price_per_day = new_price
+                except ValueError:
+                    return jsonify({'success': False, 'error': 'Invalid price format'}), 400
+            if 'available' in request.form:
+                car.available = request.form.get('available') == 'true'
+        else:
+            # JSON request for backward compatibility
+            data = request.get_json()
+            if 'name' in data:
+                car.name = data['name']
+            if 'description' in data:
+                car.description = data['description']
+            if 'price_per_day' in data:
+                try:
+                    new_price = float(data['price_per_day'])
+                    if new_price <= 0:
+                        return jsonify({'success': False, 'error': 'Price must be greater than 0'}), 400
+                    car.price_per_day = new_price
+                except ValueError:
+                    return jsonify({'success': False, 'error': 'Invalid price format'}), 400
+            if 'available' in data:
+                car.available = bool(data['available'])
         
         db.session.commit()
         
@@ -816,15 +869,33 @@ def delete_car_admin(car_id):
 
 @app.route('/api/admin/cars', methods=['POST'])
 def add_car_admin():
-    """API to add a new car"""
+    """API to add a new car with file upload"""
     if not is_admin():
         return jsonify({'success': False, 'error': 'Admin access required'}), 403
     
     try:
-        data = request.get_json()
+        # Check if request is multipart/form-data (file upload)
+        if request.files:
+            image_file = request.files.get('image')
+            image_filename = save_uploaded_file(image_file) if image_file else None
+            
+            # Get other form data
+            name = request.form.get('name')
+            description = request.form.get('description')
+            price_per_day = request.form.get('price_per_day')
+            available = request.form.get('available', 'true') == 'true'
+        else:
+            # Fallback to JSON for backward compatibility
+            data = request.get_json()
+            name = data.get('name')
+            description = data.get('description')
+            price_per_day = data.get('price_per_day')
+            available = data.get('available', True)
+            image_filename = data.get('image_filename')
         
+        # Validation
         required_fields = ['name', 'description', 'price_per_day']
-        missing_fields = [field for field in required_fields if field not in data]
+        missing_fields = [field for field in required_fields if not locals().get(field)]
         
         if missing_fields:
             return jsonify({
@@ -833,18 +904,18 @@ def add_car_admin():
             }), 400
         
         try:
-            price = float(data['price_per_day'])
+            price = float(price_per_day)
             if price <= 0:
                 return jsonify({'success': False, 'error': 'Price must be greater than 0'}), 400
         except ValueError:
             return jsonify({'success': False, 'error': 'Invalid price format'}), 400
         
         car = Car(
-            name=data['name'],
-            description=data['description'],
+            name=name,
+            description=description,
             price_per_day=price,
-            image_filename=data.get('image_filename'),
-            available=data.get('available', True)
+            image_filename=image_filename,
+            available=available
         )
         
         db.session.add(car)
@@ -864,8 +935,100 @@ def add_car_admin():
         })
     except Exception as e:
         db.session.rollback()
+        print(f"Error adding car: {str(e)}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+@app.route('/api/admin/rentals/<int:rental_id>/status', methods=['PUT'])
+def update_rental_status_admin(rental_id):
+    """API to approve/reject rental requests"""
+    if not is_admin():
+        return jsonify({'success': False, 'error': 'Admin access required'}), 403
+    
+    try:
+        rental = Rental.query.get_or_404(rental_id)
+        data = request.get_json()
+        
+        if 'status' not in data:
+            return jsonify({'success': False, 'error': 'Status is required'}), 400
+        
+        valid_statuses = ['approved', 'rejected', 'cancelled', 'completed']
+        if data['status'] not in valid_statuses:
+            return jsonify({'success': False, 'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
+        
+        old_status = rental.status
+        rental.status = data['status']
+        
+        # If rejecting an approved rental, the car becomes available again immediately
+        if old_status == 'approved' and data['status'] in ['rejected', 'cancelled']:
+            # The car becomes available again
+            # No need to manually update anything since availability is checked dynamically
+            
+            # Log this action
+            print(f"Car {rental.car_id} is now available again after rental {rental_id} was {data['status']}")
+        
+        if 'notes' in data and data['notes']:
+            if rental.admin_notes:
+                rental.admin_notes += f"\n[{datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] {data['notes']}"
+            else:
+                rental.admin_notes = f"[{datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] {data['notes']}"
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True, 
+            'message': f'Rental request {data["status"]} successfully!',
+            'rental_id': rental.id,
+            'tracking_code': f"RENT-{rental.id:06d}"
+        })
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error updating rental status: {str(e)}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
+@app.route('/api/admin/active-rentals')
+def get_active_rentals_admin():
+    """API to get all active (approved) rentals"""
+    if not is_admin():
+        return jsonify({'success': False, 'error': 'Admin access required'}), 403
+    
+    try:
+        # Get all approved rentals that are currently active or in the future
+        today = date_type.today()
+        active_rentals = Rental.query.filter(
+            Rental.status == 'approved',
+            Rental.end_date >= today
+        ).order_by(Rental.start_date.asc()).all()
+        
+        rentals_data = []
+        
+        for rental in active_rentals:
+            car = Car.query.get(rental.car_id)
+            user_name = rental.user.username if rental.user else "Guest"
+            
+            rentals_data.append({
+                'id': rental.id,
+                'tracking_code': f"RENT-{rental.id:06d}",
+                'car_id': rental.car_id,
+                'car_name': car.name if car else 'Unknown Car',
+                'car_image': get_car_image_url(car.image_filename) if car else '/static/images/default-car.jpg',
+                'customer_name': rental.customer_name,
+                'customer_phone': rental.customer_phone,
+                'start_date': rental.start_date.strftime('%Y-%m-%d'),
+                'end_date': rental.end_date.strftime('%Y-%m-%d'),
+                'total_price': rental.total_price,
+                'days': rental.days,
+                'pickup_location': rental.pickup_location,
+                'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
+                'is_active': rental.start_date.date() <= today <= rental.end_date.date(),
+                'is_future': rental.start_date.date() > today,
+                'can_reject': True,  # All active rentals can be rejected
+                'status': rental.status,
+                'admin_notes': rental.admin_notes
+            })
+        
+        return jsonify(rentals_data)
+    except Exception as e:
+        print(f"Error getting active rentals: {str(e)}")
+        return jsonify({'error': str(e)}), 500
 @app.route('/api/admin/users')
 def get_all_users_admin():
     """API to get all users for admin management"""
@@ -984,44 +1147,6 @@ def get_admin_stats():
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
-
-@app.route('/api/admin/rentals/<int:rental_id>/status', methods=['PUT'])
-def update_rental_status_admin(rental_id):
-    """API to approve/reject rental requests"""
-    if not is_admin():
-        return jsonify({'success': False, 'error': 'Admin access required'}), 403
-    
-    try:
-        rental = Rental.query.get_or_404(rental_id)
-        data = request.get_json()
-        
-        if 'status' not in data:
-            return jsonify({'success': False, 'error': 'Status is required'}), 400
-        
-        valid_statuses = ['approved', 'rejected', 'cancelled', 'completed']
-        if data['status'] not in valid_statuses:
-            return jsonify({'success': False, 'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
-        
-        old_status = rental.status
-        rental.status = data['status']
-        
-        if 'notes' in data and data['notes']:
-            if rental.admin_notes:
-                rental.admin_notes += f"\n[{datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] {data['notes']}"
-            else:
-                rental.admin_notes = f"[{datetime.utcnow().strftime('%Y-%m-%d %H:%M')}] {data['notes']}"
-        
-        db.session.commit()
-        
-        return jsonify({
-            'success': True, 
-            'message': f'Rental request {data["status"]} successfully!',
-            'rental_id': rental.id,
-            'tracking_code': f"RENT-{rental.id:06d}"
-        })
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/cars/available')
 def get_available_cars_for_dates():
