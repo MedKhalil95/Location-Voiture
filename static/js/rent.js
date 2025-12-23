@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const rentMessage = document.getElementById('rentMessage');
     const startDateInput = document.getElementById('start_date');
     const endDateInput = document.getElementById('end_date');
-    const dailyRate = parseFloat(document.querySelector('.price-value').textContent.replace('tnd', ''));
+    const dailyRate = parseFloat(document.querySelector('.price-value').textContent.replace('DT', ''));
     
     // Check for prefilled dates from query parameters or default
     const urlParams = new URLSearchParams(window.location.search);
@@ -69,7 +69,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const totalPrice = days * dailyRate;
             
             document.getElementById('daysCount').textContent = days;
-            document.getElementById('totalPrice').textContent = `tnd${totalPrice.toFixed(2)}`;
+            document.getElementById('totalPrice').textContent = `${totalPrice.toFixed(2)} DT`;
         }
     }
     

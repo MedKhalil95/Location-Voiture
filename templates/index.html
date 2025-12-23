@@ -531,7 +531,7 @@ function displayFilteredCars(cars, startDate, endDate) {
                     </div>
                     <div class="price-total">
                         <i class="fas fa-tag"></i>
-                        Total: <strong>tnd${totalPrice.toFixed(2)}</strong>
+                        Total: <strong>${totalPrice.toFixed(2)} DT</strong>
                     </div>
                 </div>
                 
@@ -622,7 +622,7 @@ function displayFilteredCars(cars, startDate, endDate) {
                         
                         <div class="car-footer">
                             <div class="price">
-                                tnd${car.price_per_day}
+                                ${car.price_per_day} DT
                                 <span class="price-label">/day</span>
                             </div>
                             ${availableToday ? `

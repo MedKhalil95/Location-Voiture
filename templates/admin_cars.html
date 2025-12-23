@@ -545,7 +545,7 @@
                         <th>Image</th>
                         <th>Car Name</th>
                         <th>Description</th>
-                        <th>Price/Day (TND)</th>
+                        <th>Price/Day (DT)</th>
                         <th>Availability</th>
                         <th>Bookings</th>
                         <th>Actions</th>
@@ -593,7 +593,7 @@
                 </div>
                 
                 <div class="form-group">
-                    <label for="carPrice">Price per Day (TND) *</label>
+                    <label for="carPrice">Price per Day (DT) *</label>
                     <input type="number" id="carPrice" class="form-control" min="1" step="0.01" required>
                     <small class="text-muted">Enter price in Tunisian Dinar</small>
                 </div>
@@ -748,7 +748,7 @@ function displayCars(cars) {
                            step="0.01"
                            onchange="updateCarPrice(${car.id}, this.value)"
                            id="price-${car.id}">
-                    <span>TND</span>
+                    <span>DT</span>
                 </div>
             </td>
             <td>
@@ -797,7 +797,7 @@ async function updateCarPrice(carId, newPrice) {
         const result = await response.json();
         
         if (result.success) {
-            showNotification(`Price updated to TND${newPrice}`, 'success');
+            showNotification(`Price updated to ${newPrice} DT`, 'success');
             // Highlight the updated row
             const row = document.querySelector(`tr[data-car-id="${carId}"]`);
             if (row) {

@@ -255,7 +255,7 @@
             </div>
             
             <div class="stat-card revenue">
-                <h3 id="monthlyRevenue">TND 0</h3>
+                <h3 id="monthlyRevenue"> 0 DT</h3>
                 <p>Monthly Revenue</p>
                 <i class="fas fa-money-bill-wave"></i>
             </div>
@@ -330,7 +330,7 @@
                     document.getElementById('pendingRequests').textContent = stats.rentals.pending;
                     document.getElementById('approvedRequests').textContent = stats.rentals.approved;
                     document.getElementById('rejectedRequests').textContent = stats.rentals.rejected;
-                    document.getElementById('monthlyRevenue').textContent = `TND ${stats.revenue.monthly.toLocaleString()}`;
+                    document.getElementById('monthlyRevenue').textContent = ` ${stats.revenue.monthly.toLocaleString()} DT`;
                     document.getElementById('totalUsers').textContent = stats.users.total;
                     
                     // Update dashboard cards

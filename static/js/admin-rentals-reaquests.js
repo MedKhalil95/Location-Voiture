@@ -131,7 +131,7 @@ function displayRequests(requests) {
                         <div>
                             <h5>${request.car}</h5>
                             <p><i class="far fa-calendar"></i> ${request.start_date} to ${request.end_date} (${request.days} days)</p>
-                            <p><i class="fas fa-dollar-sign"></i> Total: tnd${request.total_price}</p>
+                            <p><i class="fas fa-dollar-sign"></i> Total: ${request.total_price} DT</p>
                         </div>
                     </div>
                 </div>
@@ -240,7 +240,7 @@ async function showCustomerDetails(rentalId) {
                         <div>
                             <h5>${rental.car}</h5>
                             <p><i class="far fa-calendar"></i> ${rental.start_date} to ${rental.end_date} (${rental.days} days)</p>
-                            <p><i class="fas fa-dollar-sign"></i> Total: tnd${rental.total_price}</p>
+                            <p><i class="fas fa-dollar-sign"></i> Total: ${rental.total_price} DT</p>
                         </div>
                     </div>
                 </div>

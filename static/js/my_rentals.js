@@ -64,7 +64,7 @@ function displayRentals(rentals) {
                     <div>
                         <h4>${rental.car}</h4>
                         <p>${rental.start_date} to ${rental.end_date} (${rental.days} days)</p>
-                        <p class="price">tnd${rental.total_price}</p>
+                        <p class="price">${rental.total_price} DT</p>
                     </div>
                 </div>
                 
@@ -243,7 +243,7 @@ function displayRentals(rentals) {
                     <div>
                         <h4>${rental.car}</h4>
                         <p><i class="far fa-calendar"></i> ${rental.start_date} to ${rental.end_date} (${rental.days || 1} days)</p>
-                        <p class="price">tnd${rental.total_price || 0}</p>
+                        <p class="price">${rental.total_price || 0} DT</p>
                     </div>
                 </div>
                 

@@ -85,7 +85,7 @@ function displayCars(cars) {
                 <h3>${car.name}</h3>
                 <p class="car-description">${car.description}</p>
                 <div class="car-footer">
-                    <div class="price">tnd${car.price_per_day}<span class="price-label">/day</span></div>
+                    <div class="price">${car.price_per_day} DT<span class="price-label">/day</span></div>
                     ${car.available ? `
                         <a href="/rent/${car.id}" class="btn-rent">
                             <i class="fas fa-calendar-check"></i> Rent Now
