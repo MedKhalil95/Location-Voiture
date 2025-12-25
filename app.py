@@ -114,33 +114,34 @@ def get_car_booked_dates(car_id):
 def is_car_available_today(car_id):
     """Check if car is available today"""
     try:
-        today = date_type.today()
+        today = datetime.utcnow()
         return check_car_availability_for_date(car_id, today)
     except Exception as e:
         print(f"Error checking today availability: {e}")
         return True
 
 def get_next_available_date(car_id):
-    """Get the next available date for a car (if currently booked)"""
     try:
-        today = date_type.today()
+        today = datetime.utcnow()
+
         approved_rentals = Rental.query.filter(
             Rental.car_id == car_id,
             Rental.status == 'approved',
             Rental.end_date >= today
         ).order_by(Rental.end_date.asc()).all()
-        
+
         if not approved_rentals:
             return None
-        
+
         current_date = today
         for rental in approved_rentals:
-            if current_date < rental.start_date.date():
+            if current_date < rental.start_date:
                 return current_date.strftime('%Y-%m-%d')
-            if current_date <= rental.end_date.date():
-                current_date = rental.end_date.date() + timedelta(days=1)
-        
+            if current_date <= rental.end_date:
+                current_date = rental.end_date + timedelta(days=1)
+
         return current_date.strftime('%Y-%m-%d')
+
     except Exception as e:
         print(f"Error getting next available date: {e}")
         return None
@@ -208,7 +209,7 @@ def init_database():
 @app.route('/')
 def index():
     """Public homepage - shows available cars only"""
-    return render_template('index.html', today=date_type.today().strftime('%Y-%m-%d'))
+    return render_template('index.html', today=datetime.utcnow().strftime('%Y-%m-%d'))
 
 @app.route('/api/cars')
 def get_available_cars():
@@ -303,7 +304,7 @@ def rent_car_page(car_id):
         start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
         end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
         
-        if start_date < date_type.today():
+        if start_date < datetime.utcnow():
             flash('Start date cannot be in the past')
             return redirect('/')
         
@@ -364,7 +365,7 @@ def create_rental_request():
         # Parse dates
         start_date = datetime.strptime(data['start_date'], '%Y-%m-%d')
         end_date = datetime.strptime(data['end_date'], '%Y-%m-%d')
-        current_date = date_type.today()
+        current_date = datetime.utcnow()
         
         if start_date.date() < current_date:
             return jsonify({'success': False, 'error': 'Start date cannot be in the past'}), 400
@@ -689,9 +690,9 @@ def get_pending_rentals_admin():
                 'customer_phone': rental.customer_phone,
                 'customer_address': rental.customer_address,
                 'pickup_location': rental.pickup_location,
-                'is_future': rental.start_date.date() > date_type.today(),
-                'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
-                'is_past': rental.end_date.date() < date_type.today(),
+                'is_future': rental.start_date.date() > datetime.utcnow(),
+                'is_active': rental.start_date.date() <= datetime.utcnow() <= rental.end_date.date(),
+                'is_past': rental.end_date.date() < datetime.utcnow(),
                 'is_guest': rental.user_id is None
             })
         
@@ -728,9 +729,9 @@ def get_all_rentals_admin():
                 'pickup_location': rental.pickup_location,
                 'admin_notes': rental.admin_notes,
                 'days': rental.days,
-                'is_future': rental.start_date.date() > date_type.today(),
-                'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
-                'is_past': rental.end_date.date() < date_type.today(),
+                'is_future': rental.start_date.date() > datetime.utcnow(),
+                'is_active': rental.start_date.date() <= datetime.utcnow() <= rental.end_date.date(),
+                'is_past': rental.end_date.date() < datetime.utcnow(),
                 'is_guest': rental.user_id is None
             })
         
@@ -1026,7 +1027,7 @@ def get_active_rentals_admin():
     
     try:
         # Get all approved rentals that are currently active or in the future
-        today = date_type.today()
+        today = datetime.utcnow()
         active_rentals = Rental.query.filter(
             Rental.status == 'approved',
             Rental.end_date >= today
@@ -1199,7 +1200,7 @@ def get_available_cars_for_dates():
             return jsonify({'error': 'Start date must be before end date'}), 400
         
         # Check if dates are valid (not in past)
-        today = date_type.today()
+        today = datetime.utcnow()
         if start_date < today:
             return jsonify({'error': 'Start date cannot be in the past'}), 400
         
