@@ -1250,13 +1250,12 @@ def forbidden_error(error):
     return jsonify({'success': False, 'error': 'Forbidden'}), 403
 # =================== MAIN ===================
 if __name__ == '__main__':
-    # Create necessary directories
+
     os.makedirs('static/images', exist_ok=True)
     os.makedirs('templates', exist_ok=True)
     os.makedirs('static/js', exist_ok=True)
-    
-    # Initialize database
-    init_database()
+    if os.environ.get("RENDER") != "true":
+        init_database()
     
     port = int(os.environ.get('PORT', 5000))
     app.run(debug=True, host='0.0.0.0', port=port)
