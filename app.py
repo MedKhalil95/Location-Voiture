@@ -149,23 +149,22 @@ def get_next_available_date(car_id):
 def init_database():
     with app.app_context():
         try:
-            # Drop all tables and recreate (clears all data!)
-            db.drop_all()
             db.create_all()
-            print("✅ Database tables recreated")
-            
-            # Create admin user
-            admin = User(
-                username='admin',
-                email='admin@example.com',
-                password=generate_password_hash('admin123'),
-                is_admin=True,
-                is_active=True
-            )
-            db.session.add(admin)
-            
-            # Create sample cars
-            sample_cars = [
+            print("✅ Database tables ensured")
+
+            # Create admin ONLY if it does not exist
+            if not User.query.filter_by(email='admin@example.com').first():
+                admin = User(
+                    username='admin',
+                    email='admin@example.com',
+                    password=generate_password_hash('admin123'),
+                    is_admin=True,
+                    is_active=True
+                )
+                db.session.add(admin)
+
+                # Sample cars
+                sample_cars = [
                 Car(name='Ford Focus', 
                     description='Compact and fuel-efficient sedan', 
                     price_per_day=100.0, 
@@ -197,20 +196,13 @@ def init_database():
                     image_filename='hyundai-i10.jpg',
                     available=True)
             ]
-            db.session.add_all(sample_cars)
-            
-            db.session.commit()
-            print("✅ Database initialized with sample data!")
-            
+
+                db.session.add_all(sample_cars)
+                db.session.commit()
+                print("✅ Admin & sample cars added")
+
         except Exception as e:
-            print(f"❌ Error initializing database: {e}")
-            db.session.rollback()
-            # Try to create tables if they don't exist
-            try:
-                db.create_all()
-                print("✅ Created tables")
-            except:
-                pass
+            print(f"❌ DB init error: {e}")
 
 # =================== PUBLIC ROUTES ===================
 @app.route('/')
@@ -1254,8 +1246,8 @@ if __name__ == '__main__':
     os.makedirs('static/images', exist_ok=True)
     os.makedirs('templates', exist_ok=True)
     os.makedirs('static/js', exist_ok=True)
-    
-    init_database()
+    if os.environ.get("RENDER") == "true":
+        init_database()
     
     port = int(os.environ.get('PORT', 5000))
     app.run(debug=True, host='0.0.0.0', port=port)
