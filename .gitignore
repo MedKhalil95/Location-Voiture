@@ -1,19 +1,32 @@
+# Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*$py.class
+*.so
 .Python
 env/
 venv/
-.env
-.venv
-instance/
-.webassets-cache
-.idea/
+ENV/
+env.bak/
+venv.bak/
+
+# Database
+*.db
+*.sqlite3
+
+# IDE
 .vscode/
+.idea/
 *.swp
 *.swo
-*~
-db.sqlite3
-car_rental.db
-*.db
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.local

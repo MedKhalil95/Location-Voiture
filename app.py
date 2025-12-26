@@ -1256,32 +1256,36 @@ def internal_error(error):
 def forbidden_error(error):
     return jsonify({'success': False, 'error': 'Forbidden'}), 403
 # =================== MAIN ===================# =================== MAIN ===================
+# =================== MAIN ===================
 if __name__ == '__main__':
-    # Create necessary directories (ensure they exist on Render)
-    required_dirs = [
-        'static/images',
-        'templates',
-        'static/js',
-        'static/css'
-    ]
+    # Create necessary directories
+    os.makedirs('static/images', exist_ok=True)
+    os.makedirs('templates', exist_ok=True)
+    os.makedirs('static/js', exist_ok=True)
+    os.makedirs('static/css', exist_ok=True)
     
-    for dir_path in required_dirs:
-        os.makedirs(dir_path, exist_ok=True)
-        print(f"✅ Created directory: {dir_path}")
-    
-    # Copy default image if it doesn't exist
+    # Check if default image exists, create if not
     default_image_path = 'static/images/default-car.jpg'
     if not os.path.exists(default_image_path):
-        # Create a simple default image
-        from PIL import Image, ImageDraw
-        img = Image.new('RGB', (600, 400), color=(240, 240, 240))
-        draw = ImageDraw.Draw(img)
-        draw.rectangle([100, 150, 500, 250], outline=(100, 100, 100), width=3)
-        img.save(default_image_path)
-        print("✅ Created default car image")
+        try:
+            # Try to create default image
+            img = Image.new('RGB', (600, 400), color=(240, 240, 240))
+            from PIL import ImageDraw
+            draw = ImageDraw.Draw(img)
+            draw.rectangle([100, 150, 500, 250], outline=(100, 100, 100), width=3)
+            img.save(default_image_path)
+            print("✅ Created default car image")
+        except Exception as e:
+            print(f"⚠️ Could not create default image: {e}")
+            # Create a placeholder file
+            with open(default_image_path, 'wb') as f:
+                f.write(b'')
     
     # Initialize database
-    init_database()
+    try:
+        init_database()
+    except Exception as e:
+        print(f"⚠️ Database initialization error (might already exist): {e}")
     
     port = int(os.environ.get('PORT', 5000))
     app.run(debug=False, host='0.0.0.0', port=port)
