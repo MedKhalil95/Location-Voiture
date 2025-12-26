@@ -12,7 +12,14 @@ from datetime import datetime, date as date_type, timedelta
 # Initialize Flask app
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(24))
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///car_rental.db').replace('postgres://', 'postgresql://', 1)
+# Database configuration
+database_url = os.environ.get('DATABASE_URL', 'sqlite:///car_rental.db')
+
+# Fix PostgreSQL URL format for SQLAlchemy
+if database_url and database_url.startswith('postgres://'):
+    database_url = database_url.replace('postgres://', 'postgresql://', 1)
+
+app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Initialize database and migration
@@ -114,34 +121,33 @@ def get_car_booked_dates(car_id):
 def is_car_available_today(car_id):
     """Check if car is available today"""
     try:
-        today = datetime.utcnow()
+        today = date_type.today()
         return check_car_availability_for_date(car_id, today)
     except Exception as e:
         print(f"Error checking today availability: {e}")
         return True
 
 def get_next_available_date(car_id):
+    """Get the next available date for a car (if currently booked)"""
     try:
-        today = datetime.utcnow()
-
+        today = date_type.today()
         approved_rentals = Rental.query.filter(
             Rental.car_id == car_id,
             Rental.status == 'approved',
             Rental.end_date >= today
         ).order_by(Rental.end_date.asc()).all()
-
+        
         if not approved_rentals:
             return None
-
+        
         current_date = today
         for rental in approved_rentals:
-            if current_date < rental.start_date:
+            if current_date < rental.start_date.date():
                 return current_date.strftime('%Y-%m-%d')
-            if current_date <= rental.end_date:
-                current_date = rental.end_date + timedelta(days=1)
-
+            if current_date <= rental.end_date.date():
+                current_date = rental.end_date.date() + timedelta(days=1)
+        
         return current_date.strftime('%Y-%m-%d')
-
     except Exception as e:
         print(f"Error getting next available date: {e}")
         return None
@@ -150,22 +156,23 @@ def get_next_available_date(car_id):
 def init_database():
     with app.app_context():
         try:
+            # Drop all tables and recreate (clears all data!)
+            db.drop_all()
             db.create_all()
-            print("✅ Database tables ensured")
-
-            # Create admin ONLY if it does not exist
-            if not User.query.filter_by(email='admin@example.com').first():
-                admin = User(
-                    username='admin',
-                    email='admin@example.com',
-                    password=generate_password_hash('admin123'),
-                    is_admin=True,
-                    is_active=True
-                )
-                db.session.add(admin)
-
-                # Sample cars
-                sample_cars = [
+            print("✅ Database tables recreated")
+            
+            # Create admin user
+            admin = User(
+                username='admin',
+                email='admin@example.com',
+                password=generate_password_hash('admin123'),
+                is_admin=True,
+                is_active=True
+            )
+            db.session.add(admin)
+            
+            # Create sample cars
+            sample_cars = [
                 Car(name='Ford Focus', 
                     description='Compact and fuel-efficient sedan', 
                     price_per_day=100.0, 
@@ -197,19 +204,26 @@ def init_database():
                     image_filename='hyundai-i10.jpg',
                     available=True)
             ]
-
-                db.session.add_all(sample_cars)
-                db.session.commit()
-                print("✅ Admin & sample cars added")
-
+            db.session.add_all(sample_cars)
+            
+            db.session.commit()
+            print("✅ Database initialized with sample data!")
+            
         except Exception as e:
-            print(f"❌ DB init error: {e}")
+            print(f"❌ Error initializing database: {e}")
+            db.session.rollback()
+            # Try to create tables if they don't exist
+            try:
+                db.create_all()
+                print("✅ Created tables")
+            except:
+                pass
 
 # =================== PUBLIC ROUTES ===================
 @app.route('/')
 def index():
     """Public homepage - shows available cars only"""
-    return render_template('index.html', today=datetime.utcnow().strftime('%Y-%m-%d'))
+    return render_template('index.html', today=date_type.today().strftime('%Y-%m-%d'))
 
 @app.route('/api/cars')
 def get_available_cars():
@@ -304,7 +318,7 @@ def rent_car_page(car_id):
         start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
         end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
         
-        if start_date < datetime.utcnow():
+        if start_date < date_type.today():
             flash('Start date cannot be in the past')
             return redirect('/')
         
@@ -365,7 +379,7 @@ def create_rental_request():
         # Parse dates
         start_date = datetime.strptime(data['start_date'], '%Y-%m-%d')
         end_date = datetime.strptime(data['end_date'], '%Y-%m-%d')
-        current_date = datetime.utcnow()
+        current_date = date_type.today()
         
         if start_date.date() < current_date:
             return jsonify({'success': False, 'error': 'Start date cannot be in the past'}), 400
@@ -690,9 +704,9 @@ def get_pending_rentals_admin():
                 'customer_phone': rental.customer_phone,
                 'customer_address': rental.customer_address,
                 'pickup_location': rental.pickup_location,
-                'is_future': rental.start_date.date() > datetime.utcnow(),
-                'is_active': rental.start_date.date() <= datetime.utcnow() <= rental.end_date.date(),
-                'is_past': rental.end_date.date() < datetime.utcnow(),
+                'is_future': rental.start_date.date() > date_type.today(),
+                'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
+                'is_past': rental.end_date.date() < date_type.today(),
                 'is_guest': rental.user_id is None
             })
         
@@ -729,9 +743,9 @@ def get_all_rentals_admin():
                 'pickup_location': rental.pickup_location,
                 'admin_notes': rental.admin_notes,
                 'days': rental.days,
-                'is_future': rental.start_date.date() > datetime.utcnow(),
-                'is_active': rental.start_date.date() <= datetime.utcnow() <= rental.end_date.date(),
-                'is_past': rental.end_date.date() < datetime.utcnow(),
+                'is_future': rental.start_date.date() > date_type.today(),
+                'is_active': rental.start_date.date() <= date_type.today() <= rental.end_date.date(),
+                'is_past': rental.end_date.date() < date_type.today(),
                 'is_guest': rental.user_id is None
             })
         
@@ -1027,7 +1041,7 @@ def get_active_rentals_admin():
     
     try:
         # Get all approved rentals that are currently active or in the future
-        today = datetime.utcnow()
+        today = date_type.today()
         active_rentals = Rental.query.filter(
             Rental.status == 'approved',
             Rental.end_date >= today
@@ -1200,7 +1214,7 @@ def get_available_cars_for_dates():
             return jsonify({'error': 'Start date must be before end date'}), 400
         
         # Check if dates are valid (not in past)
-        today = datetime.utcnow()
+        today = date_type.today()
         if start_date < today:
             return jsonify({'error': 'Start date cannot be in the past'}), 400
         
@@ -1241,14 +1255,33 @@ def internal_error(error):
 @app.errorhandler(403)
 def forbidden_error(error):
     return jsonify({'success': False, 'error': 'Forbidden'}), 403
-# =================== MAIN ===================
+# =================== MAIN ===================# =================== MAIN ===================
 if __name__ == '__main__':
-
-    os.makedirs('static/images', exist_ok=True)
-    os.makedirs('templates', exist_ok=True)
-    os.makedirs('static/js', exist_ok=True)
-    if os.environ.get("RENDER") == "true":
-        init_database()
+    # Create necessary directories (ensure they exist on Render)
+    required_dirs = [
+        'static/images',
+        'templates',
+        'static/js',
+        'static/css'
+    ]
+    
+    for dir_path in required_dirs:
+        os.makedirs(dir_path, exist_ok=True)
+        print(f"✅ Created directory: {dir_path}")
+    
+    # Copy default image if it doesn't exist
+    default_image_path = 'static/images/default-car.jpg'
+    if not os.path.exists(default_image_path):
+        # Create a simple default image
+        from PIL import Image, ImageDraw
+        img = Image.new('RGB', (600, 400), color=(240, 240, 240))
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([100, 150, 500, 250], outline=(100, 100, 100), width=3)
+        img.save(default_image_path)
+        print("✅ Created default car image")
+    
+    # Initialize database
+    init_database()
     
     port = int(os.environ.get('PORT', 5000))
-    app.run(debug=True, host='0.0.0.0', port=port)
+    app.run(debug=False, host='0.0.0.0', port=port)
