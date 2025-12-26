@@ -1,10 +1,10 @@
-from app import app, init_database
+from app import app, db, initialize_app
 import os
 
+# Initialize the application
+with app.app_context():
+    initialize_app()
+
 if __name__ == "__main__":
-    # Initialize database
-    with app.app_context():
-        init_database()
-    
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)

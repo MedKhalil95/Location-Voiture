@@ -32,6 +32,70 @@ app.config['UPLOAD_FOLDER'] = 'static/images'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'webp' , 'jfif' , 'bmp', 'tiff', 'svg', 'heic', 'avif', 'apng', 'raw', 'ico', 'pdf', 'eps'}
 # Initialize database on startup
+def initialize_app():
+    """Initialize the application - create tables and default data"""
+    with app.app_context():
+        try:
+            # Create tables
+            db.create_all()
+            print("✅ Database tables created/checked")
+            
+            # Create admin if doesn't exist
+            admin = User.query.filter_by(email='admin@example.com').first()
+            if not admin:
+                admin = User(
+                    username='admin',
+                    email='admin@example.com',
+                    password=generate_password_hash('admin123'),
+                    is_admin=True,
+                    is_active=True
+                )
+                db.session.add(admin)
+                print("✅ Admin user created")
+            
+            # Check if cars exist
+            if Car.query.count() == 0:
+                sample_cars = [
+                    Car(name='Ford Focus', 
+                        description='Compact and fuel-efficient sedan', 
+                        price_per_day=100.0, 
+                        image_filename='focus.jpg',
+                        available=True),
+                    Car(name='Suzuki Celerio', 
+                        description='Small and economical hatchback', 
+                        price_per_day=80.0, 
+                        image_filename='suzuki-celerio.jpg',
+                        available=True),
+                    Car(name='Citroen C3', 
+                        description='Comfortable French hatchback', 
+                        price_per_day=80.0, 
+                        image_filename='C3.jpg',
+                        available=True),
+                    Car(name='Volkswagen Golf 7', 
+                        description='Premium German hatchback', 
+                        price_per_day=100.0, 
+                        image_filename='golf7.jpg',
+                        available=True),
+                    Car(name='Peugeot 208',
+                        description='Stylish and efficient hatchback', 
+                        price_per_day=120.0, 
+                        image_filename='peugeot208.jpg',
+                        available=True),
+                    Car(name='Hyundai i10',
+                        description='Compact and economical hatchback', 
+                        price_per_day=100.0, 
+                        image_filename='hyundai-i10.jpg',
+                        available=True)
+                ]
+                db.session.add_all(sample_cars)
+                print("✅ Sample cars created")
+            
+            db.session.commit()
+            print("✅ Database initialization complete!")
+            
+        except Exception as e:
+            print(f"❌ Error initializing database: {e}")
+            db.session.rollback()
 def allowed_file(filename):
     return '.' in filename and \
            filename.rsplit('.', 1)[1].lower() in app.config['ALLOWED_EXTENSIONS']
@@ -225,29 +289,39 @@ def init_database():
             db.session.rollback()
    
             # =================== PUBLIC ROUTES ===================
-@app.before_first_request
-def create_tables():
-    with app.app_context():
-        try:
-            db.create_all()
-            print("✅ Database tables created/checked")
-            
-            # Create admin if doesn't exist
-            admin = User.query.filter_by(email='admin@example.com').first()
-            if not admin:
-                admin = User(
-                    username='admin',
-                    email='admin@example.com',
-                    password=generate_password_hash('admin123'),
-                    is_admin=True,
-                    is_active=True
-                )
-                db.session.add(admin)
-                db.session.commit()
-                print("✅ Admin user created")
-        except Exception as e:
-            print(f"❌ Error creating tables: {e}")
+@app.before_request
+def initialize_database():
+    """Initialize database on first request"""
+    if not hasattr(app, 'initialized'):
+        with app.app_context():
+            try:
+                db.create_all()
+                # ... rest of your initialization code ...
+                app.initialized = True
+                print("✅ Database initialized on first request")
+            except Exception as e:
+                print(f"❌ Error initializing database: {e}")
+# Remove or comment out the @app.before_first_request decorator
+# Initialize database on startup
+# @app.before_first_request  # REMOVE THIS LINE
+# Replace this:
 
+
+
+# With this:
+@app.before_request
+def initialize_on_first_request():
+    if not hasattr(app, 'db_initialized'):
+        with app.app_context():
+            try:
+                db.create_all()
+                print("✅ Database tables created/checked")
+                
+                # Your admin creation code...
+                
+                app.db_initialized = True
+            except Exception as e:
+                print(f"❌ Error: {e}")    
 @app.route('/')
 def index():
     """Public homepage - shows available cars only"""
@@ -1301,20 +1375,21 @@ def forbidden_error(error):
     return jsonify({'success': False, 'error': 'Forbidden'}), 403
 # =================== MAIN ===================# =================== MAIN ===================
 # =================== MAIN ===================
-# =================== MAIN ===================
+# =================== MAIN ===================# =================== MAIN ===================
 if __name__ == '__main__':
     # Create necessary directories
     os.makedirs('static/images', exist_ok=True)
     os.makedirs('templates', exist_ok=True)
+    os.makedirs('static/js', exist_ok=True)
+    os.makedirs('static/css', exist_ok=True)
     
-    # Initialize database on startup
-    with app.app_context():
-        init_database()
+    # Initialize database
+    initialize_app()
     
     port = int(os.environ.get('PORT', 5000))
     app.run(debug=False, host='0.0.0.0', port=port)
 else:
-    # When running with Gunicorn (production), create tables
+    # When running with Gunicorn (production)
     with app.app_context():
-        db.create_all()
-        print("✅ Database tables created in production")
+        initialize_app()
+        print("✅ Application initialized in production mode")
