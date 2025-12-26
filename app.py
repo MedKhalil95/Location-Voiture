@@ -31,7 +31,7 @@ logging.basicConfig(level=logging.DEBUG)
 app.config['UPLOAD_FOLDER'] = 'static/images'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'webp' , 'jfif' , 'bmp', 'tiff', 'svg', 'heic', 'avif', 'apng', 'raw', 'ico', 'pdf', 'eps'}
-
+# Initialize database on startup
 def allowed_file(filename):
     return '.' in filename and \
            filename.rsplit('.', 1)[1].lower() in app.config['ALLOWED_EXTENSIONS']
@@ -50,11 +50,18 @@ def save_uploaded_file(file):
     return None
 # Function to get image URL
 def get_car_image_url(filename):
-    """Generate URL for car image"""
+    """Generate URL for car image with fallback"""
     if not filename:
-        return '/static/images/default-car.jpg'
-    return f'/static/images/{filename}'
-
+        return url_for('static', filename='images/default-car.jpg')
+    
+    # Check if file exists locally
+    image_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    
+    if os.path.exists(image_path):
+        return url_for('static', filename=f'images/{filename}')
+    else:
+        # Return default image if file doesn't exist
+        return url_for('static', filename='images/default-car.jpg')
 # Helper Functions
 def is_admin():
     """Check if current user is admin"""
@@ -156,7 +163,7 @@ def get_next_available_date(car_id):
 def init_database():
     with app.app_context():
         try:
-            # Create tables if they don't exist
+            # Only create tables if they don't exist
             db.create_all()
             print("✅ Database tables checked/created")
             
@@ -216,7 +223,31 @@ def init_database():
         except Exception as e:
             print(f"❌ Error initializing database: {e}")
             db.session.rollback()
-# =================== PUBLIC ROUTES ===================
+   
+            # =================== PUBLIC ROUTES ===================
+@app.before_first_request
+def create_tables():
+    with app.app_context():
+        try:
+            db.create_all()
+            print("✅ Database tables created/checked")
+            
+            # Create admin if doesn't exist
+            admin = User.query.filter_by(email='admin@example.com').first()
+            if not admin:
+                admin = User(
+                    username='admin',
+                    email='admin@example.com',
+                    password=generate_password_hash('admin123'),
+                    is_admin=True,
+                    is_active=True
+                )
+                db.session.add(admin)
+                db.session.commit()
+                print("✅ Admin user created")
+        except Exception as e:
+            print(f"❌ Error creating tables: {e}")
+
 @app.route('/')
 def index():
     """Public homepage - shows available cars only"""
@@ -230,24 +261,40 @@ def get_available_cars():
         cars_data = []
         
         for car in cars:
-            available_today = is_car_available_today(car.id)
-            booked_dates = get_car_booked_dates(car.id)
-            next_available = get_next_available_date(car.id) if booked_dates else None
-            
-            cars_data.append({
-                'id': car.id,
-                'name': car.name,
-                'description': car.description,
-                'price_per_day': car.price_per_day,
-                'image_url': get_car_image_url(car.image_filename),
-                'available': available_today,
-                'booked_dates': booked_dates,
-                'next_available_date': next_available
-            })
+            try:
+                available_today = is_car_available_today(car.id)
+                booked_dates = get_car_booked_dates(car.id)
+                next_available = get_next_available_date(car.id) if booked_dates else None
+                
+                cars_data.append({
+                    'id': car.id,
+                    'name': car.name,
+                    'description': car.description,
+                    'price_per_day': car.price_per_day,
+                    'image_url': get_car_image_url(car.image_filename),
+                    'available': available_today,
+                    'booked_dates': booked_dates,
+                    'next_available_date': next_available
+                })
+            except Exception as e:
+                print(f"Error processing car {car.id}: {e}")
+                # Add car with minimal data
+                cars_data.append({
+                    'id': car.id,
+                    'name': car.name,
+                    'description': car.description,
+                    'price_per_day': car.price_per_day,
+                    'image_url': get_car_image_url(car.image_filename),
+                    'available': True,
+                    'booked_dates': [],
+                    'next_available_date': None
+                })
+        
         return jsonify(cars_data)
     except Exception as e:
         print(f"Error in get_available_cars: {e}")
-        return jsonify({'error': str(e)}), 500
+        # Return empty array instead of error
+        return jsonify([])
 
 @app.route('/api/cars/<int:car_id>/availability')
 def check_car_availability_api(car_id):
@@ -1254,35 +1301,20 @@ def forbidden_error(error):
     return jsonify({'success': False, 'error': 'Forbidden'}), 403
 # =================== MAIN ===================# =================== MAIN ===================
 # =================== MAIN ===================
+# =================== MAIN ===================
 if __name__ == '__main__':
     # Create necessary directories
     os.makedirs('static/images', exist_ok=True)
     os.makedirs('templates', exist_ok=True)
-    os.makedirs('static/js', exist_ok=True)
-    os.makedirs('static/css', exist_ok=True)
     
-    # Check if default image exists, create if not
-    default_image_path = 'static/images/default-car.jpg'
-    if not os.path.exists(default_image_path):
-        try:
-            # Try to create default image
-            img = Image.new('RGB', (600, 400), color=(240, 240, 240))
-            from PIL import ImageDraw
-            draw = ImageDraw.Draw(img)
-            draw.rectangle([100, 150, 500, 250], outline=(100, 100, 100), width=3)
-            img.save(default_image_path)
-            print("✅ Created default car image")
-        except Exception as e:
-            print(f"⚠️ Could not create default image: {e}")
-            # Create a placeholder file
-            with open(default_image_path, 'wb') as f:
-                f.write(b'')
-    
-    # Initialize database
-    try:
+    # Initialize database on startup
+    with app.app_context():
         init_database()
-    except Exception as e:
-        print(f"⚠️ Database initialization error (might already exist): {e}")
     
     port = int(os.environ.get('PORT', 5000))
     app.run(debug=False, host='0.0.0.0', port=port)
+else:
+    # When running with Gunicorn (production), create tables
+    with app.app_context():
+        db.create_all()
+        print("✅ Database tables created in production")
