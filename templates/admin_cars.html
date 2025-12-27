@@ -7,95 +7,271 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
+        /* Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        /* Mobile-First Responsive Design */
         .admin-container {
             max-width: 1400px;
             margin: 0 auto;
-            padding: 20px;
+            padding: 15px;
         }
         
+        /* Responsive Navigation */
+        .navbar {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            padding: 0;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .nav-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .logo {
+            color: white;
+            font-size: 1.3em;
+            font-weight: 600;
+            text-decoration: none;
+            padding: 15px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo i {
+            font-size: 1.2em;
+        }
+        
+        /* Mobile Navigation */
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5em;
+            cursor: pointer;
+            padding: 10px;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        
+        .nav-links a {
+            color: #ddd;
+            text-decoration: none;
+            padding: 12px 10px;
+            border-radius: 6px;
+            transition: all 0.3s;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        
+        .nav-links a:hover {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+        
+        .nav-links a.active {
+            background: rgba(255,255,255,0.15);
+            color: white;
+        }
+        
+        /* Mobile Navigation Dropdown */
+        .mobile-nav {
+            display: none;
+            background: #34495e;
+            width: 100%;
+            flex-direction: column;
+            padding: 10px 0;
+        }
+        
+        .mobile-nav.active {
+            display: flex;
+        }
+        
+        .mobile-nav a {
+            color: #ddd;
+            text-decoration: none;
+            padding: 12px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .mobile-nav a:last-child {
+            border-bottom: none;
+        }
+        
+        .mobile-nav a:hover {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+        
+        /* Header */
         .admin-header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 30px;
-            border-radius: 10px;
-            margin-bottom: 30px;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .admin-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 150px;
+            height: 150px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            transform: translate(40%, -40%);
         }
         
         .admin-header h1 {
-            margin: 0;
-            font-size: 2.5em;
+            margin: 0 0 10px 0;
+            font-size: 1.8em;
             display: flex;
             align-items: center;
-            gap: 15px;
+            gap: 12px;
         }
         
         .admin-header p {
-            margin: 10px 0 0;
+            margin: 0;
             opacity: 0.9;
-            font-size: 1.1em;
+            font-size: 1em;
         }
         
+        /* Actions Header */
         .header-actions {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 30px;
+            margin-bottom: 25px;
             padding: 20px;
             background: white;
-            border-radius: 10px;
+            border-radius: 12px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .header-actions > div {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        /* Table Styles - Responsive */
+        .table-container {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            overflow-x: auto;
         }
         
         .cars-table {
             width: 100%;
             border-collapse: collapse;
-            background: white;
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
-            margin-bottom: 30px;
+            min-width: 800px; /* Increased for better column spacing */
         }
         
         .cars-table th {
-            background: #2c3e50;
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
             color: white;
-            padding: 15px;
+            padding: 16px 12px;
             text-align: left;
             font-weight: 600;
-            border: none;
+            font-size: 0.9em;
+            position: sticky;
+            top: 0;
+            white-space: nowrap;
         }
         
         .cars-table td {
-            padding: 15px;
+            padding: 14px 12px;
             border-bottom: 1px solid #eee;
             vertical-align: middle;
+            font-size: 0.9em;
         }
         
         .cars-table tr:hover {
-            background-color: #f8f9fa;
+            background-color: #f8fafc;
         }
         
         .cars-table tr:last-child td {
             border-bottom: none;
         }
         
-        .car-image-small {
-            width: 80px;
-            height: 60px;
-            object-fit: cover;
-            border-radius: 8px;
-            border: 2px solid #e0e0e0;
+        /* Description Column - Fixed */
+        .description-cell {
+            max-width: 300px;
+            min-width: 200px;
+        }
+        
+        .description-text {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.4;
+            max-height: 2.8em;
+        }
+        
+        /* Price Column - Fixed */
+        .price-cell {
+            min-width: 120px;
+        }
+        
+        .price-input-container {
+            display: flex;
+            align-items: center;
+            gap: 5px;
         }
         
         .price-input {
-            width: 120px;
-            padding: 8px 12px;
+            width: 100px;
+            padding: 8px 10px;
             border: 2px solid #e0e0e0;
             border-radius: 6px;
-            font-size: 14px;
+            font-size: 0.9em;
             font-weight: 500;
             transition: all 0.3s;
+            text-align: right;
         }
         
         .price-input:focus {
@@ -104,11 +280,108 @@
             box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
         }
         
+        .price-suffix {
+            color: #666;
+            font-size: 0.9em;
+            min-width: 30px;
+        }
+        
+        /* Card View for Mobile */
+        .cars-card-view {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .car-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            border: 1px solid #eaeaea;
+        }
+        
+        .car-card-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .car-image-medium {
+            width: 70px;
+            height: 50px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+        }
+        
+        .car-card-info {
+            flex: 1;
+        }
+        
+        .car-card-info h3 {
+            margin: 0 0 5px 0;
+            font-size: 1.1em;
+            color: #2c3e50;
+        }
+        
+        .car-card-body {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .car-card-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .car-card-field label {
+            font-size: 0.8em;
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .car-card-field .value {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .car-card-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+        
+        /* Car Image */
+        .car-image-small {
+            width: 80px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            transition: transform 0.3s;
+        }
+        
+        .car-image-small:hover {
+            transform: scale(1.05);
+        }
+        
+        /* Badges */
         .availability-badge {
             display: inline-block;
-            padding: 6px 15px;
+            padding: 6px 12px;
             border-radius: 20px;
-            font-size: 12px;
+            font-size: 0.75em;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -126,108 +399,117 @@
             border: 1px solid #f5c6cb;
         }
         
-        .car-actions {
-            display: flex;
-            gap: 8px;
-        }
-        
+        /* Buttons */
         .btn {
-            padding: 8px 16px;
+            padding: 10px 16px;
             border: none;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
-            font-size: 14px;
+            font-size: 0.9em;
             font-weight: 500;
             display: inline-flex;
             align-items: center;
             gap: 8px;
             transition: all 0.3s;
             text-decoration: none;
+            white-space: nowrap;
         }
         
         .btn-primary {
-            background: #4CAF50;
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
             color: white;
+            box-shadow: 0 2px 5px rgba(76, 175, 80, 0.2);
         }
         
         .btn-primary:hover {
-            background: #45a049;
             transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.2);
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
         }
         
         .btn-info {
-            background: #17a2b8;
+            background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
             color: white;
         }
         
         .btn-info:hover {
-            background: #138496;
             transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(23, 162, 184, 0.3);
         }
         
         .btn-warning {
-            background: #ffc107;
+            background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
             color: #212529;
         }
         
         .btn-warning:hover {
-            background: #e0a800;
             transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 193, 7, 0.3);
         }
         
         .btn-danger {
-            background: #dc3545;
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
             color: white;
         }
         
         .btn-danger:hover {
-            background: #c82333;
             transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
         }
         
         .btn-secondary {
-            background: #6c757d;
+            background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
             color: white;
         }
         
         .btn-secondary:hover {
-            background: #5a6268;
             transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(108, 117, 125, 0.3);
         }
         
         .btn-sm {
-            padding: 5px 10px;
-            font-size: 12px;
+            padding: 6px 12px;
+            font-size: 0.8em;
+            gap: 5px;
         }
         
+        .btn-block {
+            width: 100%;
+            justify-content: center;
+        }
+        
+        /* Loading and No Data States */
         .loading {
             text-align: center;
-            padding: 40px;
+            padding: 50px 20px;
             color: #666;
         }
         
         .loading i {
             font-size: 2em;
-            margin-bottom: 10px;
+            margin-bottom: 15px;
+            color: #667eea;
         }
         
         .no-data {
             text-align: center;
             padding: 60px 20px;
             color: #666;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
         }
         
         .no-data i {
             font-size: 3em;
             margin-bottom: 20px;
-            opacity: 0.5;
+            opacity: 0.3;
         }
         
+        /* Modal Styles */
         .modal {
             display: none;
             position: fixed;
-            z-index: 1000;
+            z-index: 2000;
             left: 0;
             top: 0;
             width: 100%;
@@ -235,17 +517,30 @@
             background-color: rgba(0,0,0,0.5);
             align-items: center;
             justify-content: center;
+            padding: 15px;
         }
         
         .modal-content {
             background: white;
-            padding: 30px;
+            padding: 25px;
             border-radius: 15px;
-            width: 90%;
+            width: 100%;
             max-width: 500px;
             max-height: 90vh;
             overflow-y: auto;
             box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            animation: modalSlideIn 0.3s ease;
+        }
+        
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
         
         .modal-header {
@@ -260,6 +555,7 @@
         .modal-header h2 {
             margin: 0;
             color: #333;
+            font-size: 1.4em;
         }
         
         .close-btn {
@@ -269,12 +565,14 @@
             cursor: pointer;
             color: #666;
             transition: color 0.3s;
+            padding: 5px;
         }
         
         .close-btn:hover {
             color: #333;
         }
         
+        /* Form Styles */
         .form-group {
             margin-bottom: 20px;
         }
@@ -284,117 +582,40 @@
             margin-bottom: 8px;
             font-weight: 600;
             color: #333;
+            font-size: 0.95em;
         }
         
         .form-control {
             width: 100%;
             padding: 12px;
             border: 2px solid #e0e0e0;
-            border-radius: 6px;
-            font-size: 14px;
+            border-radius: 8px;
+            font-size: 0.95em;
             transition: all 0.3s;
+            background: #f8f9fa;
         }
         
         .form-control:focus {
             outline: none;
-            border-color: #4CAF50;
-            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
         
-        .form-actions {
-            display: flex;
-            gap: 10px;
-            justify-content: flex-end;
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 1px solid #eee;
-        }
-        
-        .notification {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 2000;
-            min-width: 300px;
-            padding: 15px 20px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            animation: slideIn 0.3s ease;
-        }
-        
-        .notification.success {
-            background: #d4edda;
-            color: #155724;
-            border-left: 4px solid #28a745;
-        }
-        
-        .notification.error {
-            background: #f8d7da;
-            color: #721c24;
-            border-left: 4px solid #dc3545;
-        }
-        
-        .notification.info {
-            background: #d1ecf1;
-            color: #0c5460;
-            border-left: 4px solid #17a2b8;
-        }
-        
-        @keyframes slideIn {
-            from {
-                transform: translateX(100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
-        }
-        
-        .d-flex {
-            display: flex;
-        }
-        
-        .align-items-center {
-            align-items: center;
-        }
-        
-        .gap-10 {
-            gap: 10px;
-        }
-        
-        .mt-20 {
-            margin-top: 20px;
-        }
-        
-        .ml-10 {
-            margin-left: 10px;
-        }
-        
-        .text-muted {
-            color: #6c757d;
-            font-size: 12px;
-        }
-        
-        /* File Upload Styles - UPDATED */
+        /* File Upload Styles */
         .file-upload-container {
             margin-top: 10px;
         }
         
         .file-upload-options {
-            display: flex;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
             gap: 10px;
             margin-bottom: 15px;
-            flex-wrap: wrap;
         }
         
         .upload-option-btn {
-            flex: 1;
-            min-width: 120px;
-            padding: 12px 15px;
+            padding: 15px 10px;
             border: 2px solid #e0e0e0;
             border-radius: 8px;
             background: white;
@@ -407,52 +628,18 @@
             align-items: center;
             gap: 8px;
             text-align: center;
+            font-size: 0.9em;
         }
         
         .upload-option-btn:hover {
             background: #f8f9fa;
-            border-color: #007bff;
-            color: #007bff;
+            border-color: #667eea;
+            color: #667eea;
+            transform: translateY(-2px);
         }
         
         .upload-option-btn i {
-            font-size: 1.5em;
-        }
-        
-        .file-input-wrapper {
-            position: relative;
-            margin-bottom: 15px;
-        }
-        
-        .file-input {
-            position: absolute;
-            width: 0.1px;
-            height: 0.1px;
-            opacity: 0;
-            overflow: hidden;
-            z-index: -1;
-        }
-        
-        .file-input-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 20px;
-            background: #f8f9fa;
-            border: 2px dashed #dee2e6;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.3s;
-            color: #495057;
-            font-weight: 500;
-            width: 100%;
-            justify-content: center;
-        }
-        
-        .file-input-label:hover {
-            background: #e9ecef;
-            border-color: #007bff;
-            color: #007bff;
+            font-size: 1.3em;
         }
         
         .file-preview {
@@ -467,89 +654,347 @@
         .file-preview img {
             max-width: 100%;
             max-height: 200px;
-            border-radius: 6px;
+            border-radius: 8px;
             margin-bottom: 10px;
         }
         
-        /* Existing image display */
-        .current-image {
-            margin-top: 10px;
-            padding: 10px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            border: 1px solid #dee2e6;
+        /* Form Actions */
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            flex-wrap: wrap;
+        }
+        
+        /* Notifications */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 3000;
+            min-width: 280px;
+            max-width: 90%;
+            padding: 15px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .notification.success {
+            background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .notification.error {
+            background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        
+        .notification.info {
+            background: linear-gradient(135deg, #d1ecf1 0%, #bee5eb 100%);
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        /* Utility Classes */
+        .d-flex {
+            display: flex;
+        }
+        
+        .align-items-center {
+            align-items: center;
+        }
+        
+        .justify-content-between {
+            justify-content: space-between;
+        }
+        
+        .gap-10 {
+            gap: 10px;
+        }
+        
+        .mt-20 {
+            margin-top: 20px;
+        }
+        
+        .mb-20 {
+            margin-bottom: 20px;
+        }
+        
+        .text-muted {
+            color: #6c757d;
+            font-size: 0.85em;
+        }
+        
+        .text-center {
             text-align: center;
         }
         
-        .current-image img {
-            max-width: 100%;
-            max-height: 150px;
-            border-radius: 6px;
-        }
-        
-        /* Modal adjustments for better mobile support */
+        /* Mobile Responsive Styles */
         @media (max-width: 768px) {
-            .modal-content {
-                width: 95%;
+            .admin-container {
+                padding: 10px;
+            }
+            
+            /* Mobile Navigation */
+            .mobile-menu-btn {
+                display: block;
+            }
+            
+            .nav-links {
+                display: none;
+            }
+            
+            /* Header */
+            .admin-header {
                 padding: 20px;
             }
             
-            .upload-option-btn {
-                padding: 15px;
-                font-size: 14px;
+            .admin-header h1 {
+                font-size: 1.5em;
             }
             
-            .file-upload-options {
+            .admin-header p {
+                font-size: 0.9em;
+            }
+            
+            /* Header Actions */
+            .header-actions {
                 flex-direction: column;
+                align-items: stretch;
+                padding: 15px;
+                gap: 10px;
+            }
+            
+            .header-actions > div {
+                width: 100%;
+                justify-content: space-between;
+            }
+            
+            .header-actions > div:first-child {
+                margin-bottom: 10px;
+            }
+            
+            /* Table - Hide on mobile, show cards */
+            .table-container {
+                display: none;
+            }
+            
+            .cars-card-view {
+                display: flex;
+            }
+            
+            /* Cards */
+            .car-card-body {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            
+            .car-card-actions {
+                justify-content: stretch;
+            }
+            
+            .car-card-actions .btn {
+                flex: 1;
+                min-width: 0;
+                justify-content: center;
+            }
+            
+            /* Modal */
+            .modal-content {
+                padding: 20px;
+            }
+            
+            .form-actions {
+                flex-direction: column;
+            }
+            
+            .form-actions .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            /* File Upload Options */
+            .file-upload-options {
+                grid-template-columns: 1fr;
+            }
+            
+            .upload-option-btn {
+                padding: 12px;
+            }
+            
+            /* Buttons */
+            .btn {
+                padding: 12px 15px;
+                font-size: 0.95em;
             }
         }
         
-        /* For desktop, show options side by side */
-        @media (min-width: 769px) {
-            .upload-option-btn {
-                flex: 1;
+        /* Tablet Styles */
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .admin-container {
+                padding: 20px;
+            }
+            
+            .nav-links a {
+                padding: 12px 8px;
+                font-size: 0.85em;
+            }
+            
+            .admin-header h1 {
+                font-size: 2em;
+            }
+            
+            .car-card-body {
+                grid-template-columns: 1fr 1fr;
+            }
+            
+            .description-cell {
+                max-width: 250px;
+                min-width: 150px;
+            }
+        }
+        
+        /* Desktop Styles */
+        @media (min-width: 1025px) {
+            .cars-table {
+                min-width: auto;
+            }
+            
+            .file-upload-options {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        
+        /* Dark mode support */
+        @media (prefers-color-scheme: dark) {
+            body {
+                background: #1a1a1a;
+                color: #e0e0e0;
+            }
+            
+            .header-actions,
+            .car-card,
+            .no-data,
+            .modal-content,
+            .form-control,
+            .upload-option-btn,
+            .file-preview {
+                background: #2d2d2d;
+                color: #e0e0e0;
+                border-color: #404040;
+            }
+            
+            .form-control {
+                background: #333;
+            }
+            
+            .form-control:focus {
+                background: #3a3a3a;
+            }
+            
+            .cars-table td {
+                border-color: #404040;
+            }
+            
+            .car-card-header,
+            .car-card-actions {
+                border-color: #404040;
             }
         }
     </style>
 </head>
 <body>
-    <nav class="navbar" style="background: #2c3e50; padding: 15px 0;">
-        <div class="nav-container" style="max-width: 1400px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;">
-            <a href="{{ url_for('admin_dashboard') }}" class="logo" style="color: white; font-size: 1.5em; font-weight: bold; text-decoration: none;">
-                <i class="fas fa-user-shield"></i> Admin Panel
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('admin_dashboard') }}" class="logo">
+                <i class="fas fa-user-shield"></i> 
+                <span class="logo-text">Admin Panel</span>
             </a>
-            <div class="nav-links" style="display: flex; gap: 20px;">
-                <a href="{{ url_for('admin_dashboard') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+            
+            <button class="mobile-menu-btn" id="mobileMenuBtn">
+                <i class="fas fa-bars"></i>
+            </button>
+            
+            <div class="nav-links">
+                <a href="{{ url_for('admin_dashboard') }}">
                     <i class="fas fa-tachometer-alt"></i> Dashboard
                 </a>
-                <a href="{{ url_for('admin_rental_requests') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                <a href="{{ url_for('admin_rental_requests') }}">
                     <i class="fas fa-clipboard-list"></i> Rentals
                 </a>
-                <a href="{{ url_for('admin_cars_page') }}" style="color: white; background: rgba(255,255,255,0.1); text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                <a href="{{ url_for('admin_cars_page') }}" class="active">
                     <i class="fas fa-car"></i> Cars
                 </a>
-                <a href="{{ url_for('admin_users_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                <a href="{{ url_for('admin_users_page') }}">
                     <i class="fas fa-users"></i> Users
                 </a>
-                <a href="{{ url_for('admin_reports_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                <a href="{{ url_for('admin_reports_page') }}">
                     <i class="fas fa-chart-line"></i> Reports
                 </a>
-                <a href="{{ url_for('logout') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
+                <a href="{{ url_for('admin_active_rentals_page') }}">
+                    <i class="fas fa-road"></i> Active
+                </a>
+                <a href="{{ url_for('logout') }}" style="color: #ff6b6b;">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </a>
-                <a href="{{ url_for('admin_active_rentals_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
-                    <i class="fas fa-car"></i> Active Rentals
-                </a>
             </div>
+        </div>
+        
+        <!-- Mobile Navigation Dropdown -->
+        <div class="mobile-nav" id="mobileNav">
+            <a href="{{ url_for('admin_dashboard') }}">
+                <i class="fas fa-tachometer-alt"></i> Dashboard
+            </a>
+            <a href="{{ url_for('admin_rental_requests') }}">
+                <i class="fas fa-clipboard-list"></i> Rentals
+            </a>
+            <a href="{{ url_for('admin_cars_page') }}">
+                <i class="fas fa-car"></i> Cars
+            </a>
+            <a href="{{ url_for('admin_users_page') }}">
+                <i class="fas fa-users"></i> Users
+            </a>
+            <a href="{{ url_for('admin_reports_page') }}">
+                <i class="fas fa-chart-line"></i> Reports
+            </a>
+            <a href="{{ url_for('admin_active_rentals_page') }}">
+                <i class="fas fa-road"></i> Active Rentals
+            </a>
+            <a href="{{ url_for('logout') }}" style="color: #ff6b6b;">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </a>
         </div>
     </nav>
 
     <div class="admin-container">
+        <!-- Header -->
         <div class="admin-header">
             <h1><i class="fas fa-car"></i> Car Management</h1>
-            <p>Manage car inventory, prices, and availability</p>
+            <p>Manage your car inventory, prices, and availability</p>
         </div>
 
+        <!-- Actions -->
         <div class="header-actions">
             <div>
                 <button class="btn btn-primary" onclick="showAddCarModal()">
@@ -560,19 +1005,21 @@
                 <button class="btn btn-info" onclick="loadCars()">
                     <i class="fas fa-sync-alt"></i> Refresh
                 </button>
+                <span class="text-muted" id="lastUpdated" style="margin-left: 10px;"></span>
             </div>
         </div>
 
-        <div class="table-responsive">
+        <!-- Table View (Desktop) -->
+        <div class="table-container">
             <table class="cars-table">
                 <thead>
                     <tr>
                         <th>ID</th>
                         <th>Image</th>
                         <th>Car Name</th>
-                        <th>Description</th>
-                        <th>Price/Day (DT)</th>
-                        <th>Availability</th>
+                        <th class="description-cell">Description</th>
+                        <th class="price-cell">Price/Day (DT)</th>
+                        <th>Status</th>
                         <th>Bookings</th>
                         <th>Actions</th>
                     </tr>
@@ -583,15 +1030,22 @@
             </table>
         </div>
         
+        <!-- Card View (Mobile) -->
+        <div class="cars-card-view" id="carsCardView">
+            <!-- Cars cards will be loaded via JavaScript -->
+        </div>
+        
+        <!-- Loading State -->
         <div id="loadingCars" class="loading">
             <i class="fas fa-spinner fa-spin"></i>
             <p>Loading cars...</p>
         </div>
         
+        <!-- Empty State -->
         <div id="noCars" class="no-data" style="display: none;">
             <i class="fas fa-car fa-3x"></i>
             <h3>No Cars Found</h3>
-            <p>There are no cars in the system yet.</p>
+            <p>There are no cars in the system yet. Add your first car to get started.</p>
             <button class="btn btn-primary mt-20" onclick="showAddCarModal()">
                 <i class="fas fa-plus"></i> Add First Car
             </button>
@@ -609,27 +1063,28 @@
                 <form id="carForm" enctype="multipart/form-data">
                     <div class="form-group">
                         <label for="carName">Car Name *</label>
-                        <input type="text" id="carName" class="form-control" required>
+                        <input type="text" id="carName" class="form-control" required 
+                               placeholder="e.g., Ford Focus">
                     </div>
                     
                     <div class="form-group">
                         <label for="carDescription">Description *</label>
-                        <textarea id="carDescription" class="form-control" rows="3" required></textarea>
+                        <textarea id="carDescription" class="form-control" rows="3" required
+                                  placeholder="Describe the car features..."></textarea>
                     </div>
                     
                     <div class="form-group">
                         <label for="carPrice">Price per Day (DT) *</label>
-                        <input type="number" id="carPrice" class="form-control" min="1" step="0.01" required>
+                        <input type="number" id="carPrice" class="form-control" 
+                               min="1" step="0.01" required placeholder="100.00">
                         <small class="text-muted">Enter price in Tunisian Dinar</small>
                     </div>
                     
                     <div class="form-group">
                         <label for="carImageFile">Car Image</label>
                         <div class="file-upload-container">
-                            <!-- Hidden file input -->
                             <input type="file" id="carImageFile" class="file-input" accept="image/*">
                             
-                            <!-- Upload options buttons -->
                             <div class="file-upload-options" id="uploadOptions">
                                 <button type="button" class="upload-option-btn" onclick="openCamera()">
                                     <i class="fas fa-camera"></i>
@@ -637,42 +1092,43 @@
                                 </button>
                                 <button type="button" class="upload-option-btn" onclick="openGallery()">
                                     <i class="fas fa-images"></i>
-                                    <span>Choose from Gallery</span>
+                                    <span>Gallery</span>
                                 </button>
                                 <button type="button" class="upload-option-btn" onclick="openFileBrowser()">
                                     <i class="fas fa-folder-open"></i>
-                                    <span>Browse Files</span>
+                                    <span>Browse</span>
                                 </button>
                             </div>
                             
-                            <!-- Image preview -->
                             <div class="file-preview" id="imagePreview" style="display: none;">
                                 <img id="previewImage" src="" alt="Preview">
-                                <div style="margin-top: 10px;">
-                                    <button type="button" class="btn btn-danger btn-sm" onclick="removeImage()">
+                                <div class="mt-20">
+                                    <button type="button" class="btn btn-danger btn-sm btn-block" 
+                                            onclick="removeImage()">
                                         <i class="fas fa-trash"></i> Remove Image
                                     </button>
                                 </div>
                             </div>
                             
-                            <small class="text-muted">Supported formats: JPG, PNG, GIF, WebP (max 16MB)</small>
+                            <small class="text-muted">Max 16MB • JPG, PNG, GIF, WebP</small>
                         </div>
                     </div>
                     
                     <div class="form-group">
-                        <label>
+                        <label class="checkbox-label">
                             <input type="checkbox" id="carAvailable" checked>
-                            Available for rent
+                            <span>Available for rent</span>
                         </label>
                     </div>
                     
                     <input type="hidden" id="carId">
-                    <input type="hidden" id="currentImage" value="">
                     
                     <div class="form-actions">
-                        <button type="button" class="btn btn-secondary" onclick="closeCarModal()">Cancel</button>
+                        <button type="button" class="btn btn-secondary" onclick="closeCarModal()">
+                            Cancel
+                        </button>
                         <button type="submit" class="btn btn-primary" id="saveCarBtn">
-                            Save Car
+                            <i class="fas fa-save"></i> Save Car
                         </button>
                     </div>
                 </form>
@@ -681,57 +1137,65 @@
     </div>
 
     <script>
+        // Mobile menu toggle
+        document.getElementById('mobileMenuBtn').addEventListener('click', function() {
+            const mobileNav = document.getElementById('mobileNav');
+            mobileNav.classList.toggle('active');
+            this.innerHTML = mobileNav.classList.contains('active') ? 
+                '<i class="fas fa-times"></i>' : 
+                '<i class="fas fa-bars"></i>';
+        });
+
+        // Close mobile menu when clicking outside
+        document.addEventListener('click', function(event) {
+            const mobileNav = document.getElementById('mobileNav');
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            
+            if (mobileNav.classList.contains('active') && 
+                !mobileNav.contains(event.target) && 
+                !mobileMenuBtn.contains(event.target)) {
+                mobileNav.classList.remove('active');
+                mobileMenuBtn.innerHTML = '<i class="fas fa-bars"></i>';
+            }
+        });
+
         let currentCarId = null;
         let selectedFile = null;
         let currentImageUrl = null;
         
-        // Check if on mobile device
         function isMobileDevice() {
             return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         }
         
-        // Open camera for photo
         function openCamera() {
             const fileInput = document.getElementById('carImageFile');
             if (isMobileDevice()) {
-                // On mobile, use the camera
                 fileInput.setAttribute('capture', 'environment');
-                fileInput.setAttribute('accept', 'image/*');
-            } else {
-                // On desktop, just trigger the file input
-                fileInput.removeAttribute('capture');
             }
             fileInput.click();
         }
         
-        // Open gallery/photos
         function openGallery() {
             const fileInput = document.getElementById('carImageFile');
             fileInput.removeAttribute('capture');
-            fileInput.setAttribute('accept', 'image/*');
             fileInput.click();
         }
         
-        // Open file browser (for desktop)
         function openFileBrowser() {
             const fileInput = document.getElementById('carImageFile');
             fileInput.removeAttribute('capture');
-            fileInput.setAttribute('accept', 'image/*, .jpg, .jpeg, .png, .gif, .webp');
             fileInput.click();
         }
         
-        // File upload handling
         document.getElementById('carImageFile').addEventListener('change', function(event) {
             const file = event.target.files[0];
             if (file) {
-                // Validate file size (max 16MB)
                 if (file.size > 16 * 1024 * 1024) {
                     showNotification('File size must be less than 16MB', 'error');
                     this.value = '';
                     return;
                 }
                 
-                // Validate file type
                 const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
                 if (!allowedTypes.includes(file.type)) {
                     showNotification('Please select a valid image file (JPG, PNG, GIF, WebP)', 'error');
@@ -740,8 +1204,6 @@
                 }
                 
                 selectedFile = file;
-                
-                // Show preview
                 const preview = document.getElementById('imagePreview');
                 const previewImage = document.getElementById('previewImage');
                 
@@ -758,35 +1220,30 @@
             selectedFile = null;
             document.getElementById('carImageFile').value = '';
             document.getElementById('imagePreview').style.display = 'none';
-            document.getElementById('previewImage').src = '';
         }
         
         async function loadCars() {
             try {
-                console.log('🔄 Loading cars...');
                 document.getElementById('loadingCars').style.display = 'block';
                 document.getElementById('noCars').style.display = 'none';
                 
                 const response = await fetch('/api/admin/cars');
                 
                 if (response.status === 403) {
-                    window.location.href = '/admin/login';
+                    window.location.href = '/login';
                     return;
                 }
                 
                 if (!response.ok) {
-                    const errorText = await response.text();
-                    console.error('❌ Server error:', errorText);
                     throw new Error(`Failed to load cars: ${response.status}`);
                 }
                 
                 const cars = await response.json();
-                console.log(`✅ Loaded ${cars.length} cars`);
-                
                 displayCars(cars);
+                updateLastUpdated();
                 
             } catch (error) {
-                console.error('❌ Error loading cars:', error);
+                console.error('Error loading cars:', error);
                 showNotification('Failed to load cars. Please try again.', 'error');
             } finally {
                 document.getElementById('loadingCars').style.display = 'none';
@@ -795,28 +1252,37 @@
         
         function displayCars(cars) {
             const tbody = document.getElementById('carsTableBody');
+            const cardView = document.getElementById('carsCardView');
             const noCars = document.getElementById('noCars');
             
             if (!cars || cars.length === 0) {
                 tbody.innerHTML = '';
-                if (noCars) noCars.style.display = 'block';
+                cardView.innerHTML = '';
+                noCars.style.display = 'block';
                 return;
             }
             
-            if (noCars) noCars.style.display = 'none';
+            noCars.style.display = 'none';
             
+            // Update table view with FIXED layout
             tbody.innerHTML = cars.map(car => `
                 <tr data-car-id="${car.id}">
-                    <td>${car.id}</td>
+                    <td><strong>#${car.id}</strong></td>
                     <td>
                         <img src="${car.image_url}" alt="${car.name}" 
                              class="car-image-small"
                              onerror="this.src='/static/images/default-car.jpg'">
                     </td>
-                    <td><strong>${car.name}</strong></td>
-                    <td>${car.description}</td>
                     <td>
-                        <div class="d-flex align-items-center gap-10">
+                        <strong>${car.name}</strong>
+                    </td>
+                    <td class="description-cell">
+                        <div class="description-text" title="${car.description}">
+                            ${car.description}
+                        </div>
+                    </td>
+                    <td class="price-cell">
+                        <div class="price-input-container">
                             <input type="number" 
                                    class="price-input" 
                                    value="${car.price_per_day}" 
@@ -824,7 +1290,7 @@
                                    step="0.01"
                                    onchange="updateCarPrice(${car.id}, this.value)"
                                    id="price-${car.id}">
-                            <span>DT</span>
+                            <span class="price-suffix">DT</span>
                         </div>
                     </td>
                     <td>
@@ -833,13 +1299,20 @@
                         </span>
                     </td>
                     <td>
-                        ${car.booked_dates && car.booked_dates.length > 0 ? 
-                            `${car.booked_dates.length} booked` : 
-                            'No bookings'}
-                        ${car.next_available_date ? `<br><small>Available: ${car.next_available_date}</small>` : ''}
+                        <div style="min-width: 120px;">
+                            ${car.booked_dates?.length > 0 ? 
+                                `<div style="color: #e74c3c; font-weight: 500; margin-bottom: 5px;">
+                                    ${car.booked_dates.length} booked
+                                </div>` : 
+                                '<div style="color: #27ae60; font-weight: 500;">No bookings</div>'}
+                            ${car.next_available_date ? 
+                                `<div class="text-muted" style="font-size: 0.85em;">
+                                    Next: ${car.next_available_date}
+                                </div>` : ''}
+                        </div>
                     </td>
                     <td>
-                        <div class="car-actions">
+                        <div class="d-flex gap-10" style="flex-wrap: nowrap;">
                             <button class="btn btn-info btn-sm" onclick="editCar(${car.id})" title="Edit">
                                 <i class="fas fa-edit"></i>
                             </button>
@@ -854,6 +1327,84 @@
                     </td>
                 </tr>
             `).join('');
+            
+            // Update card view for mobile
+            cardView.innerHTML = cars.map(car => `
+                <div class="car-card">
+                    <div class="car-card-header">
+                        <img src="${car.image_url}" alt="${car.name}" 
+                             class="car-image-medium"
+                             onerror="this.src='/static/images/default-car.jpg'">
+                        <div class="car-card-info">
+                            <h3>${car.name}</h3>
+                            <span class="availability-badge ${car.available ? 'available-badge' : 'unavailable-badge'}">
+                                ${car.available ? 'Available' : 'Unavailable'}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="car-card-body">
+                        <div class="car-card-field">
+                            <label>Description</label>
+                            <div class="value" style="font-size: 0.9em; line-height: 1.4;">
+                                ${car.description}
+                            </div>
+                        </div>
+                        
+                        <div class="car-card-field">
+                            <label>Price/Day (DT)</label>
+                            <div class="value">
+                                <div class="price-input-container">
+                                    <input type="number" 
+                                           class="price-input" 
+                                           value="${car.price_per_day}" 
+                                           min="1" 
+                                           step="0.01"
+                                           onchange="updateCarPrice(${car.id}, this.value)"
+                                           id="mobile-price-${car.id}"
+                                           style="width: 100px;">
+                                    <span class="price-suffix">DT</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="car-card-field">
+                            <label>Bookings</label>
+                            <div class="value">
+                                ${car.booked_dates?.length > 0 ? 
+                                    `<span style="color: #e74c3c; font-weight: 500;">${car.booked_dates.length} booked</span>` : 
+                                    '<span style="color: #27ae60;">No bookings</span>'}
+                            </div>
+                        </div>
+                        
+                        <div class="car-card-field">
+                            <label>Next Available</label>
+                            <div class="value">
+                                ${car.next_available_date || 'Now'}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="car-card-actions">
+                        <button class="btn btn-info btn-sm" onclick="editCar(${car.id})">
+                            <i class="fas fa-edit"></i> Edit
+                        </button>
+                        <button class="btn btn-warning btn-sm" onclick="toggleAvailability(${car.id}, ${!car.available})">
+                            <i class="fas ${car.available ? 'fa-ban' : 'fa-check'}"></i> 
+                            ${car.available ? 'Disable' : 'Enable'}
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteCar(${car.id})">
+                            <i class="fas fa-trash"></i> Delete
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function updateLastUpdated() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            document.getElementById('lastUpdated').textContent = `Last updated: ${timeString}`;
         }
         
         async function updateCarPrice(carId, newPrice) {
@@ -927,7 +1478,7 @@
             document.getElementById('modalTitle').textContent = 'Add New Car';
             document.getElementById('carForm').reset();
             document.getElementById('carId').value = '';
-            document.getElementById('currentImage').value = '';
+            document.getElementById('carAvailable').checked = true;
             document.getElementById('imagePreview').style.display = 'none';
             document.getElementById('carModal').style.display = 'flex';
             
@@ -951,7 +1502,6 @@
                     document.getElementById('carName').value = car.name;
                     document.getElementById('carDescription').value = car.description;
                     document.getElementById('carPrice').value = car.price_per_day;
-                    document.getElementById('currentImage').value = car.image_filename || '';
                     document.getElementById('carAvailable').checked = car.available;
                     
                     // Show current image if exists
@@ -993,12 +1543,6 @@
                 carData.append('image', selectedFile);
             }
             
-            // Debug: Log FormData contents
-            console.log('📤 FormData contents:');
-            for (let pair of carData.entries()) {
-                console.log(pair[0] + ': ' + pair[1]);
-            }
-            
             // Validation
             const name = carData.get('name');
             const description = carData.get('description');
@@ -1037,18 +1581,12 @@
                 
                 const method = currentCarId ? 'PUT' : 'POST';
                 
-                console.log(`📡 Sending ${method} request to ${url}`);
-                
                 const response = await fetch(url, {
                     method: method,
                     body: carData
-                    // Note: Don't set Content-Type header for FormData, browser will set it with boundary
                 });
                 
-                console.log(`📥 Response status: ${response.status}`);
-                
                 const result = await response.json();
-                console.log('📥 Response data:', result);
                 
                 if (result.success) {
                     showNotification(result.message, 'success');
@@ -1058,7 +1596,7 @@
                     showNotification(result.error || 'Failed to save car', 'error');
                 }
             } catch (error) {
-                console.error('❌ Save error:', error);
+                console.error('Save error:', error);
                 showNotification('An error occurred while saving car: ' + error.message, 'error');
             } finally {
                 saveBtn.disabled = false;
@@ -1110,27 +1648,14 @@
             }, 5000);
         }
         
-        // Event Listeners
+        // Initialize
         document.addEventListener('DOMContentLoaded', function() {
             loadCars();
-            
             document.getElementById('carForm').addEventListener('submit', saveCar);
             
-            document.getElementById('carModal').addEventListener('click', function(event) {
-                if (event.target === this) {
-                    closeCarModal();
-                }
-            });
-            
-            document.addEventListener('keydown', function(event) {
-                if (event.key === 'Escape') {
-                    closeCarModal();
-                }
-            });
+            // Auto-refresh every 30 seconds
+            setInterval(loadCars, 30000);
         });
-        
-        // Auto-refresh every 60 seconds
-        setInterval(loadCars, 60000);
     </script>
 </body>
 </html>
