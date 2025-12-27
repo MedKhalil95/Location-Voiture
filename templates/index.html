@@ -319,522 +319,543 @@
     </a>
 
     <script>
-        // Default dates: tomorrow and 2 days after tomorrow
-        function setDefaultDates() {
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
+    // Default dates: tomorrow and 2 days after tomorrow
+    function setDefaultDates() {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        
+        const dayAfterTomorrow = new Date();
+        dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 3);
+        
+        const formatDate = (date) => date.toISOString().split('T')[0];
+        
+        const startDateInput = document.getElementById('start_date');
+        const endDateInput = document.getElementById('end_date');
+        
+        if (startDateInput && endDateInput) {
+            startDateInput.value = formatDate(tomorrow);
+            endDateInput.value = formatDate(dayAfterTomorrow);
             
-            const dayAfterTomorrow = new Date();
-            dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 3);
-            
-            const formatDate = (date) => date.toISOString().split('T')[0];
-            
-            const startDateInput = document.getElementById('start_date');
-            const endDateInput = document.getElementById('end_date');
-            
-            if (startDateInput && endDateInput) {
-                startDateInput.value = formatDate(tomorrow);
-                endDateInput.value = formatDate(dayAfterTomorrow);
-                
-                updateDateDisplays();
-                updateTotalDays();
-            }
+            updateDateDisplays();
+            updateTotalDays();
+        }
+    }
+    
+    function updateDateDisplays() {
+        const startDate = document.getElementById('start_date').value;
+        const endDate = document.getElementById('end_date').value;
+        
+        if (startDate) {
+            const startDateObj = new Date(startDate);
+            const startFormatted = startDateObj.toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            document.getElementById('startDateDisplay').innerHTML = `
+                <i class="fas fa-calendar-day"></i>
+                <span>Start: ${startFormatted}</span>
+            `;
         }
         
-        function updateDateDisplays() {
-            const startDate = document.getElementById('start_date').value;
-            const endDate = document.getElementById('end_date').value;
-            
-            if (startDate) {
-                const startDateObj = new Date(startDate);
-                const startFormatted = startDateObj.toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                });
-                document.getElementById('startDateDisplay').innerHTML = `
-                    <i class="fas fa-calendar-day"></i>
-                    <span>Start: ${startFormatted}</span>
-                `;
-            }
-            
-            if (endDate) {
-                const endDateObj = new Date(endDate);
-                const endFormatted = endDateObj.toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                });
-                document.getElementById('endDateDisplay').innerHTML = `
-                    <i class="fas fa-calendar-check"></i>
-                    <span>End: ${endFormatted}</span>
-                `;
-            }
+        if (endDate) {
+            const endDateObj = new Date(endDate);
+            const endFormatted = endDateObj.toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            document.getElementById('endDateDisplay').innerHTML = `
+                <i class="fas fa-calendar-check"></i>
+                <span>End: ${endFormatted}</span>
+            `;
         }
+    }
+    
+    function updateTotalDays() {
+        const startDate = document.getElementById('start_date').value;
+        const endDate = document.getElementById('end_date').value;
         
-        function updateTotalDays() {
-            const startDate = document.getElementById('start_date').value;
-            const endDate = document.getElementById('end_date').value;
-            
-            if (startDate && endDate) {
-                const start = new Date(startDate);
-                const end = new Date(endDate);
-                
-                if (start > end) {
-                    document.getElementById('totalDays').textContent = 'Rental Period: Invalid dates';
-                    return;
-                }
-                
-                const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
-                document.getElementById('totalDays').textContent = `Rental Period: ${days} day${days !== 1 ? 's' : ''}`;
-            }
-        }
-        
-        function validateDates() {
-            const startDate = document.getElementById('start_date').value;
-            const endDate = document.getElementById('end_date').value;
-            
-            if (!startDate || !endDate) {
-                alert('Please select both start and end dates');
-                return false;
-            }
-            
+        if (startDate && endDate) {
             const start = new Date(startDate);
             const end = new Date(endDate);
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            
-            if (start < today) {
-                alert('Start date cannot be in the past');
-                return false;
-            }
             
             if (start > end) {
-                alert('End date must be after start date');
-                return false;
-            }
-            
-            const maxDays = 30; // Maximum rental period
-            const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
-            
-            if (days > maxDays) {
-                alert(`Maximum rental period is ${maxDays} days`);
-                return false;
-            }
-            
-            return true;
-        }
-        
-        async function loadCars(filterDates = false) {
-    const startDate = document.getElementById('start_date').value;
-    const endDate = document.getElementById('end_date').value;
-    const pickupLocation = document.getElementById('pickup_location').value;
-    
-    try {
-        showLoading();
-        
-        let url = '/api/cars';
-        if (filterDates && startDate && endDate) {
-            url = `/api/cars/available?start_date=${startDate}&end_date=${endDate}`;
-        }
-        
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`Failed to load cars: ${response.status}`);
-        }
-        
-        const cars = await response.json();
-        
-        if (filterDates) {
-            showFilterInfo(startDate, endDate, pickupLocation);
-            updateCarsSubtitle(startDate, endDate, pickupLocation);
-            displayFilteredCars(cars, startDate, endDate, pickupLocation);
-        } else {
-            hideFilterInfo();
-            updateCarsSubtitle();
-            displayCars(cars);
-        }
-        
-    } catch (error) {
-        console.error('Error loading cars:', error);
-        showError(error.message);
-    } finally {
-        hideLoading();
-    }
-}
-
-        function showFilterInfo(startDate, endDate, pickupLocation) {
-                const filterInfo = document.getElementById('filterInfo');
-                const filterStartDate = document.getElementById('filterStartDate');
-                const filterEndDate = document.getElementById('filterEndDate');
-                const filterPickupLocation = document.getElementById('filterPickupLocation');
-                const filterMessage = document.getElementById('filterMessage');
-                
-                const startFormatted = new Date(startDate).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric'
-                });
-                
-                const endFormatted = new Date(endDate).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric'
-                });
-                
-                filterStartDate.textContent = startFormatted;
-                filterEndDate.textContent = endFormatted;
-                filterPickupLocation.textContent = pickupLocation;
-                
-                const start = new Date(startDate);
-                const end = new Date(endDate);
-                const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
-                
-                filterMessage.textContent = `Showing cars available for ${days} day${days !== 1 ? 's' : ''}`;
-                
-                filterInfo.style.display = 'flex';
-                filterInfo.classList.add('filter-active');
-            }
-        
-        function hideFilterInfo() {
-            document.getElementById('filterInfo').style.display = 'none';
-            document.getElementById('filterInfo').classList.remove('filter-active');
-        }
-        
-        function updateCarsSubtitle(startDate = null, endDate = null, pickupLocation = null) {
-    const subtitle = document.getElementById('carsSubtitle');
-    
-    if (startDate && endDate && pickupLocation) {
-        const start = new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const end = new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        subtitle.textContent = `Cars available from ${start} to ${end} • Pickup: ${pickupLocation}`;
-    } else {
-        subtitle.textContent = 'Select from our collection of reliable and comfortable vehicles';
-    }
-}
-        
-    
-function displayFilteredCars(cars, startDate, endDate, pickupLocation) {
-    const container = document.getElementById('carsContainer');
-    const noCarsFiltered = document.getElementById('noCarsFiltered');
-    const loading = document.getElementById('loading');
-    
-    if (loading) loading.style.display = 'none';
-    
-    if (!cars || cars.length === 0) {
-        container.innerHTML = '';
-        noCarsFiltered.style.display = 'block';
-        return;
-    }
-    
-    noCarsFiltered.style.display = 'none';
-    
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
-    
-    container.innerHTML = cars.map(car => {
-        const totalPrice = days * car.price_per_day;
-        
-        return `
-        <div class="car-card">
-            <div class="car-card-header">
-                <img src="${car.image_url}" 
-                     alt="${car.name}" 
-                     class="car-image"
-                     onerror="handleImageError(this)">
-                <div class="availability-badge available">
-                    <i class="fas fa-check-circle"></i>
-                    Available for Selected Dates
-                </div>
-            </div>
-            <div class="car-info">
-                <h3>${car.name}</h3>
-                <p class="car-description">${car.description}</p>
-                
-                <div class="rental-info">
-                    <div class="rental-period">
-                        <i class="fas fa-calendar-alt"></i>
-                        ${days} day${days !== 1 ? 's' : ''} rental
-                    </div>
-                    <div class="rental-location">
-                        <i class="fas fa-map-marker-alt"></i>
-                        Pickup: ${pickupLocation}
-                    </div>
-                    <div class="price-total">
-                        <i class="fas fa-tag"></i>
-                        Total: <strong>${totalPrice.toFixed(2)} DT</strong>
-                    </div>
-                </div>
-                
-                <div class="car-footer">
-                    <a href="/rent/${car.id}?start_date=${startDate}&end_date=${endDate}&pickup_location=${encodeURIComponent(pickupLocation)}" class="btn btn-primary btn-rent">
-                        <i class="fas fa-calendar-check"></i> Rent Now
-                    </a>
-                </div>
-            </div>
-        </div>
-        `;
-    }).join('');
-}
-        function displayCars(cars) {
-            const container = document.getElementById('carsContainer');
-            const loading = document.getElementById('loading');
-            const noCarsFiltered = document.getElementById('noCarsFiltered');
-            
-            if (loading) loading.style.display = 'none';
-            noCarsFiltered.style.display = 'none';
-            
-            if (!cars || cars.length === 0) {
-                container.innerHTML = `
-                    <div class="no-data">
-                        <i class="fas fa-car-crash"></i>
-                        <h3>No Cars Available</h3>
-                        <p>There are no cars available for rent at the moment. Please check back later.</p>
-                    </div>
-                `;
+                document.getElementById('totalDays').textContent = 'Rental Period: Invalid dates';
                 return;
             }
             
-            container.innerHTML = cars.map(car => {
-                const today = new Date().toISOString().split('T')[0];
-                const isBookedToday = car.booked_dates && car.booked_dates.includes(today);
-                const availableToday = car.available && !isBookedToday;
-                
-                let availabilityMessage = '';
-                let availabilityClass = 'available';
-                
-                if (availableToday) {
-                    availabilityMessage = 'Available Today';
-                    availabilityClass = 'available';
-                    
-                    if (car.booked_dates && car.booked_dates.length > 0) {
-                        availabilityMessage += ' (Some future dates booked)';
-                    }
-                } else {
-                    if (isBookedToday) {
-                        availabilityMessage = 'Booked Today';
-                        availabilityClass = 'unavailable';
-                    } else if (car.next_available_date) {
-                        availabilityMessage = `Available from ${car.next_available_date}`;
-                        availabilityClass = 'future-available';
-                    } else {
-                        availabilityMessage = 'Currently Unavailable';
-                        availabilityClass = 'unavailable';
-                    }
-                }
-                
-                return `
-                <div class="car-card">
-                    <div class="car-card-header">
-                        <img src="${car.image_url}" 
-                             alt="${car.name}" 
-                             class="car-image"
-                             onerror="handleImageError(this)">
-                        <div class="availability-badge ${availabilityClass}">
-                            <i class="fas fa-${availableToday ? 'check-circle' : 'times-circle'}"></i>
-                            ${availabilityMessage}
-                        </div>
-                    </div>
-                    <div class="car-info">
-                        <h3>${car.name}</h3>
-                        <p class="car-description">${car.description}</p>
-                        
-                        ${car.booked_dates && car.booked_dates.length > 0 ? `
-                            <div class="booking-info">
-                                <p class="booked-dates-info">
-                                    <i class="fas fa-calendar-times"></i>
-                                    <strong>Booked Dates:</strong> ${car.booked_dates.length} day(s) booked
-                                </p>
-                                <button class="btn-view-dates" onclick="showBookedDates(${car.id}, '${car.name}')">
-                                    <i class="fas fa-eye"></i> View Booked Dates
-                                </button>
-                            </div>
-                        ` : ''}
-                        
-                        <div class="car-footer">
-                            <div class="price">
-                                ${car.price_per_day} DT
-                                <span class="price-label">/day</span>
-                            </div>
-                            ${availableToday ? `
-                                <a href="/rent/${car.id}" class="btn btn-primary btn-rent">
-                                    <i class="fas fa-calendar-check"></i> Rent Now
-                                </a>
-                            ` : car.next_available_date ? `
-                                <a href="/rent/${car.id}" class="btn btn-warning btn-rent">
-                                    <i class="fas fa-calendar-alt"></i> Check Availability
-                                </a>
-                            ` : `
-                                <button class="btn btn-disabled" disabled>
-                                    <i class="fas fa-times-circle"></i> Not Available
-                                </button>
-                            `}
-                        </div>
-                    </div>
-                </div>
-                `;
-            }).join('');
+            const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+            document.getElementById('totalDays').textContent = `Rental Period: ${days} day${days !== 1 ? 's' : ''}`;
+        }
+    }
+    
+    function validateDates() {
+        const startDate = document.getElementById('start_date').value;
+        const endDate = document.getElementById('end_date').value;
+        
+        if (!startDate || !endDate) {
+            alert('Please select both start and end dates');
+            return false;
         }
         
-        function showLoading() {
-            const loading = document.getElementById('loading');
-            loading.style.display = 'flex';
-            loading.innerHTML = `
-                <i class="fas fa-spinner fa-spin"></i>
-                <p>Loading available cars...</p>
-            `;
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        if (start < today) {
+            alert('Start date cannot be in the past');
+            return false;
         }
         
-        function hideLoading() {
-            document.getElementById('loading').style.display = 'none';
+        if (start > end) {
+            alert('End date must be after start date');
+            return false;
         }
         
-        function showError(message) {
-            const errorMessage = document.getElementById('errorMessage');
-            errorMessage.innerHTML = `
-                <div class="alert alert-error">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <p>${message}</p>
-                    <button onclick="loadCars()" class="btn btn-info mt-20">
-                        <i class="fas fa-sync-alt"></i> Retry
-                    </button>
-                </div>
-            `;
-            errorMessage.style.display = 'block';
+        const maxDays = 30; // Maximum rental period
+        const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        
+        if (days > maxDays) {
+            alert(`Maximum rental period is ${maxDays} days`);
+            return false;
         }
         
-        // Event Listeners
-        document.addEventListener('DOMContentLoaded', function() {
-            setDefaultDates();
-            loadCars();
+        return true;
+    }
+    
+    function hideCarsInitially() {
+        // Hide cars section initially
+        document.getElementById('carsContainer').style.display = 'none';
+        document.getElementById('carsSubtitle').style.display = 'none';
+        document.querySelector('.section-header h2').style.display = 'none';
+        
+        // Also hide the loading indicator and error messages
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('noCarsFiltered').style.display = 'none';
+        document.getElementById('errorMessage').style.display = 'none';
+    }
+    
+    function showCarsSection() {
+        // Show cars section when user searches
+        document.getElementById('carsContainer').style.display = 'grid';
+        document.getElementById('carsSubtitle').style.display = 'block';
+        document.querySelector('.section-header h2').style.display = 'block';
+    }
+    
+    async function loadCars(filterDates = false) {
+        const startDate = document.getElementById('start_date').value;
+        const endDate = document.getElementById('end_date').value;
+        const pickupLocation = document.getElementById('pickup_location').value;
+        
+        try {
+            showLoading();
             
-            // Date input event listeners
-            const startDateInput = document.getElementById('start_date');
-            const endDateInput = document.getElementById('end_date');
+            let url = '/api/cars';
+            if (filterDates && startDate && endDate) {
+                url = `/api/cars/available?start_date=${startDate}&end_date=${endDate}`;
+            }
             
-            // Set min dates
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            const minDate = tomorrow.toISOString().split('T')[0];
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error(`Failed to load cars: ${response.status}`);
+            }
             
-            startDateInput.min = minDate;
-            endDateInput.min = minDate;
+            const cars = await response.json();
             
-            startDateInput.addEventListener('change', function() {
-                endDateInput.min = this.value;
-                if (endDateInput.value && new Date(endDateInput.value) < new Date(this.value)) {
-                    endDateInput.value = this.value;
-                }
-                updateDateDisplays();
-                updateTotalDays();
-            });
+            if (filterDates) {
+                showFilterInfo(startDate, endDate, pickupLocation);
+                updateCarsSubtitle(startDate, endDate, pickupLocation);
+                displayFilteredCars(cars, startDate, endDate, pickupLocation);
+                showCarsSection(); // Show the cars section
+            } else {
+                hideFilterInfo();
+                updateCarsSubtitle();
+                displayCars(cars);
+            }
             
-            endDateInput.addEventListener('change', function() {
-                updateDateDisplays();
-                updateTotalDays();
-            });
-            
-            // Form submission
-            document.getElementById('dateFilterForm').addEventListener('submit', function(e) {
-                e.preventDefault();
-                
-                // Validate pickup location
-                const pickupLocation = document.getElementById('pickup_location').value;
-                if (!pickupLocation) {
-                    alert('Please select a pickup location');
-                    return;
-                }
-                
-                if (validateDates()) {
-                    loadCars(true);
-                }
-            });
-            
-            // Reset dates button
-            document.getElementById('resetDates').addEventListener('click', function() {
-                setDefaultDates();
-                loadCars(false);
-            });
-            
-            // Reset and search button
-            document.getElementById('resetAndSearch').addEventListener('click', function() {
-                setDefaultDates();
-                loadCars(true);
-            });
+        } catch (error) {
+            console.error('Error loading cars:', error);
+            showError(error.message);
+        } finally {
+            hideLoading();
+        }
+    }
+    
+    function showFilterInfo(startDate, endDate, pickupLocation) {
+        const filterInfo = document.getElementById('filterInfo');
+        const filterStartDate = document.getElementById('filterStartDate');
+        const filterEndDate = document.getElementById('filterEndDate');
+        const filterPickupLocation = document.getElementById('filterPickupLocation');
+        const filterMessage = document.getElementById('filterMessage');
+        
+        const startFormatted = new Date(startDate).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric'
         });
         
-        // Existing functions
-        function showBookedDates(carId, carName) {
-            fetch(`/api/cars/${carId}/booked-dates`)
-                .then(response => response.json())
-                .then(data => {
-                    const bookedDates = data.booked_dates || [];
-                    
-                    if (bookedDates.length === 0) {
-                        alert(`${carName} has no booked dates.`);
-                        return;
-                    }
-                    
-                    let message = `${carName} - Booked Dates:\n\n`;
-                    
-                    const today = new Date().toISOString().split('T')[0];
-                    const futureDates = bookedDates.filter(date => date >= today);
-                    const pastDates = bookedDates.filter(date => date < today);
-                    
-                    if (futureDates.length > 0) {
-                        message += `Future Bookings (${futureDates.length} dates):\n`;
-                        const grouped = groupConsecutiveDates(futureDates);
-                        grouped.forEach(group => {
-                            if (group.length === 1) {
-                                message += `  • ${group[0]}\n`;
-                            } else {
-                                message += `  • ${group[0]} to ${group[group.length-1]} (${group.length} days)\n`;
-                            }
-                        });
-                        message += '\n';
-                    }
-                    
-                    if (pastDates.length > 0) {
-                        message += `Past Bookings (${pastDates.length} dates):\n`;
-                        message += `  • ${pastDates.join(', ')}\n`;
-                    }
-                    
-                    alert(message);
-                })
-                .catch(error => {
-                    console.error('Error fetching booked dates:', error);
-                    alert('Failed to load booked dates.');
-                });
+        const endFormatted = new Date(endDate).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric'
+        });
+        
+        filterStartDate.textContent = startFormatted;
+        filterEndDate.textContent = endFormatted;
+        filterPickupLocation.textContent = pickupLocation;
+        
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        
+        filterMessage.textContent = `Showing cars available for ${days} day${days !== 1 ? 's' : ''}`;
+        
+        filterInfo.style.display = 'flex';
+        filterInfo.classList.add('filter-active');
+    }
+    
+    function hideFilterInfo() {
+        document.getElementById('filterInfo').style.display = 'none';
+        document.getElementById('filterInfo').classList.remove('filter-active');
+    }
+    
+    function updateCarsSubtitle(startDate = null, endDate = null, pickupLocation = null) {
+        const subtitle = document.getElementById('carsSubtitle');
+        
+        if (startDate && endDate && pickupLocation) {
+            const start = new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const end = new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            subtitle.textContent = `Cars available from ${start} to ${end} • Pickup: ${pickupLocation}`;
+        } else {
+            subtitle.textContent = 'Select from our collection of reliable and comfortable vehicles';
+        }
+    }
+    
+    function displayFilteredCars(cars, startDate, endDate, pickupLocation) {
+        const container = document.getElementById('carsContainer');
+        const noCarsFiltered = document.getElementById('noCarsFiltered');
+        const loading = document.getElementById('loading');
+        
+        if (loading) loading.style.display = 'none';
+        
+        if (!cars || cars.length === 0) {
+            container.innerHTML = '';
+            noCarsFiltered.style.display = 'block';
+            showCarsSection(); // Still show the section even if no cars
+            return;
         }
         
-        function groupConsecutiveDates(dates) {
-            if (dates.length === 0) return [];
+        noCarsFiltered.style.display = 'none';
+        
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        
+        container.innerHTML = cars.map(car => {
+            const totalPrice = days * car.price_per_day;
             
-            dates.sort();
-            const groups = [];
-            let currentGroup = [dates[0]];
+            return `
+            <div class="car-card">
+                <div class="car-card-header">
+                    <img src="${car.image_url}" 
+                         alt="${car.name}" 
+                         class="car-image"
+                         onerror="handleImageError(this)">
+                    <div class="availability-badge available">
+                        <i class="fas fa-check-circle"></i>
+                        Available for Selected Dates
+                    </div>
+                </div>
+                <div class="car-info">
+                    <h3>${car.name}</h3>
+                    <p class="car-description">${car.description}</p>
+                    
+                    <div class="rental-info">
+                        <div class="rental-period">
+                            <i class="fas fa-calendar-alt"></i>
+                            ${days} day${days !== 1 ? 's' : ''} rental
+                        </div>
+                        <div class="rental-location">
+                            <i class="fas fa-map-marker-alt"></i>
+                            Pickup: ${pickupLocation}
+                        </div>
+                        <div class="price-total">
+                            <i class="fas fa-tag"></i>
+                            Total: <strong>${totalPrice.toFixed(2)} DT</strong>
+                        </div>
+                    </div>
+                    
+                    <div class="car-footer">
+                        <a href="/rent/${car.id}?start_date=${startDate}&end_date=${endDate}&pickup_location=${encodeURIComponent(pickupLocation)}" class="btn btn-primary btn-rent">
+                            <i class="fas fa-calendar-check"></i> Rent Now
+                        </a>
+                    </div>
+                </div>
+            </div>
+            `;
+        }).join('');
+    }
+    
+    function displayCars(cars) {
+        const container = document.getElementById('carsContainer');
+        const loading = document.getElementById('loading');
+        const noCarsFiltered = document.getElementById('noCarsFiltered');
+        
+        if (loading) loading.style.display = 'none';
+        noCarsFiltered.style.display = 'none';
+        
+        if (!cars || cars.length === 0) {
+            container.innerHTML = `
+                <div class="no-data">
+                    <i class="fas fa-car-crash"></i>
+                    <h3>No Cars Available</h3>
+                    <p>There are no cars available for rent at the moment. Please check back later.</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = cars.map(car => {
+            const today = new Date().toISOString().split('T')[0];
+            const isBookedToday = car.booked_dates && car.booked_dates.includes(today);
+            const availableToday = car.available && !isBookedToday;
             
-            for (let i = 1; i < dates.length; i++) {
-                const currentDate = new Date(dates[i]);
-                const prevDate = new Date(dates[i-1]);
-                const diffDays = (currentDate - prevDate) / (1000 * 60 * 60 * 24);
+            let availabilityMessage = '';
+            let availabilityClass = 'available';
+            
+            if (availableToday) {
+                availabilityMessage = 'Available Today';
+                availabilityClass = 'available';
                 
-                if (diffDays === 1) {
-                    currentGroup.push(dates[i]);
+                if (car.booked_dates && car.booked_dates.length > 0) {
+                    availabilityMessage += ' (Some future dates booked)';
+                }
+            } else {
+                if (isBookedToday) {
+                    availabilityMessage = 'Booked Today';
+                    availabilityClass = 'unavailable';
+                } else if (car.next_available_date) {
+                    availabilityMessage = `Available from ${car.next_available_date}`;
+                    availabilityClass = 'future-available';
                 } else {
-                    groups.push([...currentGroup]);
-                    currentGroup = [dates[i]];
+                    availabilityMessage = 'Currently Unavailable';
+                    availabilityClass = 'unavailable';
                 }
             }
             
-            groups.push(currentGroup);
-            return groups;
+            return `
+            <div class="car-card">
+                <div class="car-card-header">
+                    <img src="${car.image_url}" 
+                         alt="${car.name}" 
+                         class="car-image"
+                         onerror="handleImageError(this)">
+                    <div class="availability-badge ${availabilityClass}">
+                        <i class="fas fa-${availableToday ? 'check-circle' : 'times-circle'}"></i>
+                        ${availabilityMessage}
+                    </div>
+                </div>
+                <div class="car-info">
+                    <h3>${car.name}</h3>
+                    <p class="car-description">${car.description}</p>
+                    
+                    ${car.booked_dates && car.booked_dates.length > 0 ? `
+                        <div class="booking-info">
+                            <p class="booked-dates-info">
+                                <i class="fas fa-calendar-times"></i>
+                                <strong>Booked Dates:</strong> ${car.booked_dates.length} day(s) booked
+                            </p>
+                            <button class="btn-view-dates" onclick="showBookedDates(${car.id}, '${car.name}')">
+                                <i class="fas fa-eye"></i> View Booked Dates
+                            </button>
+                        </div>
+                    ` : ''}
+                    
+                    <div class="car-footer">
+                        <div class="price">
+                            ${car.price_per_day} DT
+                            <span class="price-label">/day</span>
+                        </div>
+                        ${availableToday ? `
+                            <a href="/rent/${car.id}" class="btn btn-primary btn-rent">
+                                <i class="fas fa-calendar-check"></i> Rent Now
+                            </a>
+                        ` : car.next_available_date ? `
+                            <a href="/rent/${car.id}" class="btn btn-warning btn-rent">
+                                <i class="fas fa-calendar-alt"></i> Check Availability
+                            </a>
+                        ` : `
+                            <button class="btn btn-disabled" disabled>
+                                <i class="fas fa-times-circle"></i> Not Available
+                            </button>
+                        `}
+                    </div>
+                </div>
+            </div>
+            `;
+        }).join('');
+    }
+    
+    function showLoading() {
+        const loading = document.getElementById('loading');
+        loading.style.display = 'flex';
+        loading.innerHTML = `
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>Loading available cars...</p>
+        `;
+    }
+    
+    function hideLoading() {
+        document.getElementById('loading').style.display = 'none';
+    }
+    
+    function showError(message) {
+        const errorMessage = document.getElementById('errorMessage');
+        errorMessage.innerHTML = `
+            <div class="alert alert-error">
+                <i class="fas fa-exclamation-triangle"></i>
+                <p>${message}</p>
+                <button onclick="loadCars()" class="btn btn-info mt-20">
+                    <i class="fas fa-sync-alt"></i> Retry
+                </button>
+            </div>
+        `;
+        errorMessage.style.display = 'block';
+    }
+    
+    // Event Listeners
+    document.addEventListener('DOMContentLoaded', function() {
+        setDefaultDates();
+        hideCarsInitially(); // Hide cars initially
+        
+        // Date input event listeners
+        const startDateInput = document.getElementById('start_date');
+        const endDateInput = document.getElementById('end_date');
+        
+        // Set min dates
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const minDate = tomorrow.toISOString().split('T')[0];
+        
+        startDateInput.min = minDate;
+        endDateInput.min = minDate;
+        
+        startDateInput.addEventListener('change', function() {
+            endDateInput.min = this.value;
+            if (endDateInput.value && new Date(endDateInput.value) < new Date(this.value)) {
+                endDateInput.value = this.value;
+            }
+            updateDateDisplays();
+            updateTotalDays();
+        });
+        
+        endDateInput.addEventListener('change', function() {
+            updateDateDisplays();
+            updateTotalDays();
+        });
+        
+        // Form submission
+        document.getElementById('dateFilterForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Validate pickup location
+            const pickupLocation = document.getElementById('pickup_location').value;
+            if (!pickupLocation) {
+                alert('Please select a pickup location');
+                return;
+            }
+            
+            if (validateDates()) {
+                loadCars(true);
+            }
+        });
+        
+        // Reset dates button
+        document.getElementById('resetDates').addEventListener('click', function() {
+            setDefaultDates();
+            hideCarsInitially(); // Hide cars when resetting
+        });
+        
+        // Reset and search button
+        document.getElementById('resetAndSearch').addEventListener('click', function() {
+            setDefaultDates();
+            loadCars(true);
+        });
+    });
+    
+    // Existing functions
+    function showBookedDates(carId, carName) {
+        fetch(`/api/cars/${carId}/booked-dates`)
+            .then(response => response.json())
+            .then(data => {
+                const bookedDates = data.booked_dates || [];
+                
+                if (bookedDates.length === 0) {
+                    alert(`${carName} has no booked dates.`);
+                    return;
+                }
+                
+                let message = `${carName} - Booked Dates:\n\n`;
+                
+                const today = new Date().toISOString().split('T')[0];
+                const futureDates = bookedDates.filter(date => date >= today);
+                const pastDates = bookedDates.filter(date => date < today);
+                
+                if (futureDates.length > 0) {
+                    message += `Future Bookings (${futureDates.length} dates):\n`;
+                    const grouped = groupConsecutiveDates(futureDates);
+                    grouped.forEach(group => {
+                        if (group.length === 1) {
+                            message += `  • ${group[0]}\n`;
+                        } else {
+                            message += `  • ${group[0]} to ${group[group.length-1]} (${group.length} days)\n`;
+                        }
+                    });
+                    message += '\n';
+                }
+                
+                if (pastDates.length > 0) {
+                    message += `Past Bookings (${pastDates.length} dates):\n`;
+                    message += `  • ${pastDates.join(', ')}\n`;
+                }
+                
+                alert(message);
+            })
+            .catch(error => {
+                console.error('Error fetching booked dates:', error);
+                alert('Failed to load booked dates.');
+            });
+    }
+    
+    function groupConsecutiveDates(dates) {
+        if (dates.length === 0) return [];
+        
+        dates.sort();
+        const groups = [];
+        let currentGroup = [dates[0]];
+        
+        for (let i = 1; i < dates.length; i++) {
+            const currentDate = new Date(dates[i]);
+            const prevDate = new Date(dates[i-1]);
+            const diffDays = (currentDate - prevDate) / (1000 * 60 * 60 * 24);
+            
+            if (diffDays === 1) {
+                currentGroup.push(dates[i]);
+            } else {
+                groups.push([...currentGroup]);
+                currentGroup = [dates[i]];
+            }
         }
         
-        function handleImageError(img) {
-            img.src = '/static/images/default-car.jpg';
-        }
-    </script>
+        groups.push(currentGroup);
+        return groups;
+    }
+    
+    function handleImageError(img) {
+        img.src = '/static/images/default-car.jpg';
+    }
+</script>
 </body>
 </html>
