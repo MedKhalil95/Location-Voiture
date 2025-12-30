@@ -1,0 +1,19 @@
+name: Keep Render App Alive
+on:
+  schedule:
+    # Runs every 10 minutes
+    - cron: '*/10 * * * *'
+  workflow_dispatch:  # Allows manual triggering
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render App
+        run: |
+          echo "Pinging Render app..."
+          curl -s -o /dev/null -w "Response: %{http_code}\n" https://location-voiture-fg4k.onrender.com/
+          
+      - name: Optional: Log timestamp
+        run: |
+          echo "Ping completed at $(date)"
