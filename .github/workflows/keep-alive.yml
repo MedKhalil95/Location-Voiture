@@ -1,18 +1,28 @@
-name: Keep Render App Alive
+name: Keep Website Alive
+
 on:
   schedule:
-    - cron: '*/10 * * * *'
-  workflow_dispatch:
+    - cron: "*/5 * * * *"  # runs every 5 minutes
+  workflow_dispatch:       # allow manual trigger
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Render App
+      - name: Run Python script
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.x"
+      - name: Install requests
+        run: pip install requests
+      - name: Ping website
         run: |
-          echo "Pinging Render app..."
-          curl -s -o /dev/null -w "Response: %{http_code}\n" https://location-voiture-fg4k.onrender.com/
-          
-      - name: Log timestamp
-        run: |
-          echo "Ping completed at $(date)"
+          python - << 'EOF'
+          import requests
+          url = "https://location-voiture-fg4k.onrender.com/"
+          try:
+              r = requests.get(url)
+              print("Status:", r.status_code)
+          except Exception as e:
+              print("Error:", e)
+          EOF
