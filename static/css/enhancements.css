@@ -1,0 +1,318 @@
+/* enhancements.css - Pricing discount badges, admin controls, EN/FR/AR switcher, RTL & mobile polish */
+
+/* Language Switcher */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 3px;
+  margin-left: 12px;
+  flex-shrink: 0;
+}
+
+.lang-switcher-floating {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(8px);
+}
+
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, transform 0.15s;
+  line-height: 1;
+}
+
+.lang-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.lang-btn.active {
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+/* On light navbars (if any) */
+.navbar:not(.admin-navbar) .lang-switcher {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+.navbar:not(.admin-navbar) .lang-btn {
+  color: #1e293b;
+}
+
+.navbar:not(.admin-navbar) .lang-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+/* Discounted Price Display */
+.price-stack {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.price-old {
+  text-decoration: line-through;
+  color: #94a3b8;
+  font-size: 0.92em;
+  font-weight: 500;
+}
+
+.price-new {
+  color: #16a34a;
+  font-size: 1.15em;
+  font-weight: 800;
+}
+
+.discount-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #dcfce7;
+  color: #166534;
+  white-space: nowrap;
+}
+
+.discount-badge.rate-zero {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.savings-line {
+  font-size: 0.82rem;
+  color: #15803d;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.price-highlight-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Admin discount rate beside Edit / Disable / Delete */
+.admin-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-rate-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #166534;
+  white-space: nowrap;
+}
+
+.admin-rate-input {
+  width: 48px;
+  border: none;
+  background: transparent;
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: #166534;
+  text-align: center;
+  padding: 1px 0;
+  outline: none;
+}
+
+.admin-rate-input:focus {
+  background: #ffffff;
+  border-radius: 3px;
+}
+
+/* Admin Final Price Override Box on rental cards */
+.admin-final-price-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.admin-final-price-box label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  margin: 0;
+}
+
+.admin-final-price-input {
+  width: 100px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.admin-override-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* Separate booked-today indicator in admin */
+.booked-today-pill {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+/* Discount preview inside Add/Edit Car modal */
+.discount-preview-box {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  font-size: 0.86rem;
+  color: #14532d;
+}
+
+/* RTL Support for Arabic */
+html[dir="rtl"] body {
+  direction: rtl;
+  text-align: right;
+  font-family: "Cairo", "Tajawal", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+html[dir="rtl"] .lang-switcher {
+  margin-left: 0;
+  margin-right: 12px;
+}
+
+html[dir="rtl"] .lang-switcher-floating {
+  right: auto;
+  left: 14px;
+}
+
+html[dir="rtl"] .nav-links,
+html[dir="rtl"] .header-actions,
+html[dir="rtl"] .form-actions,
+html[dir="rtl"] .car-card-actions {
+  direction: rtl;
+}
+
+html[dir="rtl"] input[type="tel"],
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] .price,
+html[dir="rtl"] .price-total,
+html[dir="rtl"] .price-highlight {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+html[dir="rtl"] .floating-whatsapp {
+  right: auto;
+  left: 20px;
+}
+
+/* Mobile & Tablet Flexibility */
+@media (max-width: 768px) {
+  .lang-switcher {
+    margin-left: auto;
+    margin-right: 8px;
+  }
+
+  html[dir="rtl"] .lang-switcher {
+    margin-left: 8px;
+    margin-right: auto;
+  }
+
+  .lang-btn {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+  }
+
+  .car-card-actions {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .car-card-actions .admin-rate-chip {
+    order: -1;
+    width: 100%;
+    justify-content: center;
+    padding: 6px 10px;
+  }
+
+  .car-card-actions .btn {
+    flex: 1 1 calc(33% - 6px);
+    min-width: 82px;
+    text-align: center;
+  }
+
+  .admin-final-price-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-final-price-input {
+    width: 100%;
+  }
+
+  .date-filter-form {
+    grid-template-columns: 1fr !important;
+  }
+
+  .filter-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .filter-actions .btn,
+  .filter-actions .reset-btn {
+    width: 100%;
+  }
+
+  .form-row {
+    flex-direction: column !important;
+  }
+}

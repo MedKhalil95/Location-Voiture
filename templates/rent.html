@@ -6,6 +6,7 @@
     <title>Complete Your Rental - Car Rental</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/enhancements.css') }}">
 </head>
 <body>
     <nav class="navbar">
@@ -58,11 +59,31 @@
                                     <span class="summary-value">{{ days }} days</span>
                                 </div>
                             </div>
+                            <div class="summary-item">
+                                <i class="fas fa-percent"></i>
+                                <div>
+                                    <span class="summary-label" data-i18n="discount_rate">Discount:</span>
+                                    <span class="summary-value">
+                                        {% if has_discount %}
+                                            <span class="discount-badge">-{{ '%g'|format(discount_rate) }}%</span>
+                                        {% else %}
+                                            <span class="discount-badge rate-zero">0%</span>
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            </div>
                             <div class="summary-item price-item">
                                 <i class="fas fa-tag"></i>
                                 <div>
-                                    <span class="summary-label">Total Price:</span>
-                                    <span class="summary-value price-highlight">{{ total_price }} DT</span>
+                                    <span class="summary-label" data-i18n="total_price">Final Total:</span>
+                                    <span class="summary-value price-highlight price-stack">
+                                        {% if has_discount %}
+                                            <span class="price-old">{{ original_price }} DT</span>
+                                            <strong class="price-new">{{ total_price }} DT</strong>
+                                        {% else %}
+                                            <strong>{{ total_price }} DT</strong>
+                                        {% endif %}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -232,5 +253,6 @@
             }
         });
     </script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@
     <title>{{ user.username }}'s Rentals - Admin</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/enhancements.css') }}">
 </head>
 <body>
     <nav class="navbar">
@@ -15,7 +16,6 @@
                 <a href="{{ url_for('admin_dashboard') }}"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
                 <a href="{{ url_for('admin_rental_requests') }}"><i class="fas fa-clipboard-list"></i> Rental Requests</a>
                 <a href="{{ url_for('admin_users_page') }}"><i class="fas fa-users"></i> Users</a>
-                <a href="{{ url_for('admin_reports_page') }}"><i class="fas fa-chart-line"></i> Reports</a>
                 <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
             </div>
         </div>
@@ -426,5 +426,6 @@
         
         document.addEventListener('DOMContentLoaded', loadUserRentals);
     </script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
 </body>
 </html>

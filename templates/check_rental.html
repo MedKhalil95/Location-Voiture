@@ -127,6 +127,7 @@
             display: block;
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/enhancements.css') }}">
 </head>
 <body>
     <nav class="navbar">
@@ -313,7 +314,7 @@
                         </div>
                         <div class="rental-detail">
                             <i class="fas fa-money-bill-wave"></i>
-                            <span>${rental.total_price.toFixed(2)} DT</span>
+                            <span class="price-stack">${rental.discount_rate > 0 && rental.original_price > rental.total_price ? `<span class="price-old">${rental.original_price.toFixed(2)} DT</span> <strong class="price-new">${rental.total_price.toFixed(2)} DT</strong> <span class="discount-badge">-${rental.discount_rate}%</span>` : `${rental.total_price.toFixed(2)} DT`}</span>
                         </div>
                         <div class="rental-detail">
                             <i class="fas fa-clock"></i>
@@ -426,7 +427,7 @@
                     </div>
                     <div class="status-item">
                         <span class="status-label"><i class="fas fa-money-bill-wave"></i> Total Price:</span>
-                        <span class="status-value price-highlight">${rental.total_price.toFixed(2)} DT</span>
+                        <span class="status-value price-highlight price-stack">${rental.discount_rate > 0 && rental.original_price > rental.total_price ? `<span class="price-old">${rental.original_price.toFixed(2)} DT</span> <strong class="price-new">${rental.total_price.toFixed(2)} DT</strong> <span class="discount-badge">-${rental.discount_rate}%</span>` : `${rental.total_price.toFixed(2)} DT`}</span>
                     </div>
                     <div class="status-item">
                         <span class="status-label"><i class="fas fa-clock"></i> Submitted:</span>
@@ -460,5 +461,6 @@
             document.getElementById('rentalStatusCard').style.display = 'none';
         }
     </script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
 </body>
 </html>

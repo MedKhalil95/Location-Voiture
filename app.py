@@ -7,7 +7,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, date as date_type, timedelta
 import logging
 from werkzeug.utils import secure_filename
-from datetime import datetime, date as date_type, timedelta
+from sqlalchemy import inspect, text
+import re
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -31,6 +32,43 @@ logging.basicConfig(level=logging.DEBUG)
 app.config['UPLOAD_FOLDER'] = 'static/images'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'webp' , 'jfif' , 'bmp', 'tiff', 'svg', 'heic', 'avif', 'apng', 'raw', 'ico', 'pdf', 'eps'}
+
+def _parse_bool(value, default=True):
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return str(value).strip().lower() in ('true', '1', 'yes', 'on')
+
+def ensure_schema_columns():
+    """Safely add new columns to existing SQLite/PostgreSQL databases."""
+    try:
+        inspector = inspect(db.engine)
+        table_names = inspector.get_table_names()
+
+        if 'car' in table_names:
+            car_cols = {c['name'] for c in inspector.get_columns('car')}
+            if 'discount_rate' not in car_cols:
+                db.session.execute(text("ALTER TABLE car ADD COLUMN discount_rate FLOAT NOT NULL DEFAULT 5.0"))
+            if 'discount_min_days' not in car_cols:
+                db.session.execute(text("ALTER TABLE car ADD COLUMN discount_min_days INTEGER NOT NULL DEFAULT 5"))
+
+        if 'rental' in table_names:
+            rental_cols = {c['name'] for c in inspector.get_columns('rental')}
+            if 'original_price' not in rental_cols:
+                db.session.execute(text("ALTER TABLE rental ADD COLUMN original_price FLOAT"))
+            if 'discount_rate' not in rental_cols:
+                db.session.execute(text("ALTER TABLE rental ADD COLUMN discount_rate FLOAT NOT NULL DEFAULT 0.0"))
+            if 'admin_price_override' not in rental_cols:
+                db.session.execute(text("ALTER TABLE rental ADD COLUMN admin_price_override FLOAT"))
+
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Schema check warning: {e}")
+
 # Initialize database on startup
 def initialize_app():
     """Initialize the application - create tables and default data"""
@@ -38,6 +76,7 @@ def initialize_app():
         try:
             # Create tables
             db.create_all()
+            ensure_schema_columns()
             print("✅ Database tables created/checked")
             
             # Create admin if doesn't exist
@@ -290,38 +329,10 @@ def init_database():
    
             # =================== PUBLIC ROUTES ===================
 @app.before_request
-def initialize_database():
-    """Initialize database on first request"""
-    if not hasattr(app, 'initialized'):
-        with app.app_context():
-            try:
-                db.create_all()
-                # ... rest of your initialization code ...
-                app.initialized = True
-                print("✅ Database initialized on first request")
-            except Exception as e:
-                print(f"❌ Error initializing database: {e}")
-# Remove or comment out the @app.before_first_request decorator
-# Initialize database on startup
-# @app.before_first_request  # REMOVE THIS LINE
-# Replace this:
-
-
-
-# With this:
-@app.before_request
 def initialize_on_first_request():
     if not hasattr(app, 'db_initialized'):
-        with app.app_context():
-            try:
-                db.create_all()
-                print("✅ Database tables created/checked")
-                
-                # Your admin creation code...
-                
-                app.db_initialized = True
-            except Exception as e:
-                print(f"❌ Error: {e}")    
+        initialize_app()
+        app.db_initialized = True    
 @app.route('/')
 def index():
     """Public homepage - shows available cars only"""
@@ -340,15 +351,21 @@ def get_available_cars():
                 booked_dates = get_car_booked_dates(car.id)
                 next_available = get_next_available_date(car.id) if booked_dates else None
                 
+                is_enabled = bool(car.available)
                 cars_data.append({
                     'id': car.id,
                     'name': car.name,
                     'description': car.description,
-                    'price_per_day': car.price_per_day,
+                    'price_per_day': float(car.price_per_day),
+                    'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
+                    'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
                     'image_url': get_car_image_url(car.image_filename),
-                    'available': available_today,
+                    'available': is_enabled and available_today,
+                    'car_available': is_enabled,
+                    'is_disabled': not is_enabled,
+                    'is_booked_today': not available_today,
                     'booked_dates': booked_dates,
-                    'next_available_date': next_available
+                    'next_available_date': next_available if is_enabled else None
                 })
             except Exception as e:
                 print(f"Error processing car {car.id}: {e}")
@@ -359,7 +376,12 @@ def get_available_cars():
                     'description': car.description,
                     'price_per_day': car.price_per_day,
                     'image_url': get_car_image_url(car.image_filename),
-                    'available': True,
+                    'available': bool(car.available),
+                    'car_available': bool(car.available),
+                    'is_disabled': not bool(car.available),
+                    'is_booked_today': False,
+                    'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
+                    'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
                     'booked_dates': [],
                     'next_available_date': None
                 })
@@ -386,6 +408,17 @@ def check_car_availability_api(car_id):
         if start_date > end_date:
             return jsonify({'error': 'Start date must be before end date'}), 400
         
+        car = Car.query.get_or_404(car_id)
+        if not car.available:
+            return jsonify({
+                'car_id': car_id,
+                'start_date': start_date_str,
+                'end_date': end_date_str,
+                'available': False,
+                'is_disabled': True,
+                'booked_periods': [],
+                'message': 'This car is currently disabled and unavailable.'
+            })
         is_available = check_car_availability_for_period(car_id, start_date, end_date)
         
         booked_periods = []
@@ -417,52 +450,68 @@ def check_car_availability_api(car_id):
         print(f"Error in check_car_availability_api: {e}")
         return jsonify({'error': str(e)}), 500
     
+@app.route('/api/cars/<int:car_id>/booked-dates')
+def get_car_booked_dates_api(car_id):
+    """API to get booked dates for a specific car"""
+    Car.query.get_or_404(car_id)
+    return jsonify({'car_id': car_id, 'booked_dates': get_car_booked_dates(car_id)})
+
 @app.route('/rent/<int:car_id>')
 def rent_car_page(car_id):
     """Page to rent a specific car with pre-selected dates and location"""
     car = Car.query.get_or_404(car_id)
-    
+
+    if not car.available:
+        flash('This car is currently unavailable for rental.')
+        return redirect('/')
+
     # Get dates and pickup location from query parameters
     start_date_param = request.args.get('start_date')
     end_date_param = request.args.get('end_date')
     pickup_location_param = request.args.get('pickup_location')
-    
+
     # Validate required parameters
     if not start_date_param or not end_date_param or not pickup_location_param:
         flash('Please select rental dates and pickup location first')
         return redirect('/')
-    
+
     try:
         start_date = datetime.strptime(start_date_param, '%Y-%m-%d').date()
         end_date = datetime.strptime(end_date_param, '%Y-%m-%d').date()
-        
+
         if start_date < date_type.today():
             flash('Start date cannot be in the past')
             return redirect('/')
-        
+
         if start_date > end_date:
             flash('End date must be after start date')
             return redirect('/')
-        
-        # Calculate days and total price
+
+        # Calculate days and discounted price
         days = (end_date - start_date).days + 1
-        total_price = days * car.price_per_day
-        
+        pricing = car.calculate_price(days)
+
         car_dict = {
             'id': car.id,
             'name': car.name,
             'description': car.description,
-            'price_per_day': car.price_per_day,
+            'price_per_day': float(car.price_per_day),
+            'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
+            'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
             'image_url': get_car_image_url(car.image_filename),
         }
-        
-        return render_template('rent.html', 
-                              car=car_dict, 
+
+        return render_template('rent.html',
+                              car=car_dict,
                               start_date=start_date_param,
                               end_date=end_date_param,
                               pickup_location=pickup_location_param,
                               days=days,
-                              total_price=f"{total_price:.2f}")
+                              original_price=f"{pricing['original_price']:.2f}",
+                              discount_rate=pricing['discount_rate'],
+                              has_discount=pricing['has_discount'],
+                              savings=f"{pricing['savings']:.2f}",
+                              total_price=f"{pricing['final_price']:.2f}")
         
     except Exception as e:
         print(f"Error in rent_car_page: {e}")
@@ -512,6 +561,8 @@ def create_rental_request():
         car = Car.query.get(int(data['car_id']))
         if not car:
             return jsonify({'success': False, 'error': 'Car not found'}), 400
+        if not car.available:
+            return jsonify({'success': False, 'error': 'This car is currently disabled and unavailable.'}), 400
         
         # Check availability
         is_available = check_car_availability_for_period(car.id, start_date.date(), end_date.date())
@@ -533,7 +584,7 @@ def create_rental_request():
                 'error': f'Car is not available for the selected dates. Conflicting bookings: {", ".join(conflict_dates)}'
             }), 400
         
-        total_price = days * car.price_per_day
+        pricing = car.calculate_price(days)
         
         # Create rental without user_id (guest rental)
         rental = Rental(
@@ -541,7 +592,9 @@ def create_rental_request():
             car_id=int(data['car_id']),
             start_date=start_date,
             end_date=end_date,
-            total_price=total_price,
+            original_price=pricing['original_price'],
+            discount_rate=pricing['discount_rate'],
+            total_price=pricing['final_price'],
             status='pending',
             customer_name=data['customer_name'],
             customer_phone=str(data['customer_phone']).strip(),
@@ -611,7 +664,10 @@ def check_rental_by_phone():
                 'car_image': get_car_image_url(car.image_filename) if car else '/static/images/default-car.jpg',
                 'start_date': rental.start_date.strftime('%Y-%m-%d'),
                 'end_date': rental.end_date.strftime('%Y-%m-%d'),
-                'total_price': rental.total_price,
+                'total_price': float(rental.total_price),
+                'original_price': float(rental.original_price) if rental.original_price is not None else float(rental.total_price),
+                'discount_rate': float(rental.discount_rate or 0.0),
+                'admin_price_override': float(rental.admin_price_override) if rental.admin_price_override is not None else None,
                 'status': rental.status,
                 'status_display': rental.status.capitalize(),
                 'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
@@ -675,7 +731,10 @@ def get_rental_details():
             'car_image': get_car_image_url(car.image_filename) if car else '/static/images/default-car.jpg',
             'start_date': rental.start_date.strftime('%Y-%m-%d'),
             'end_date': rental.end_date.strftime('%Y-%m-%d'),
-            'total_price': rental.total_price,
+            'total_price': float(rental.total_price),
+            'original_price': float(rental.original_price) if rental.original_price is not None else float(rental.total_price),
+            'discount_rate': float(rental.discount_rate or 0.0),
+            'admin_price_override': float(rental.admin_price_override) if rental.admin_price_override is not None else None,
             'status': rental.status,
             'status_display': rental.status.capitalize(),
             'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
@@ -776,12 +835,7 @@ def admin_users_page():
         return redirect('/login')
     return render_template('admin_users.html')
 
-@app.route('/admin/reports')
-def admin_reports_page():
-    """Admin reports page"""
-    if not is_admin():
-        return redirect('/login')
-    return render_template('admin_reports.html')
+
 @app.route('/admin/active-rentals')
 def admin_active_rentals_page():
     """Admin page to view and manage active rentals"""
@@ -814,7 +868,10 @@ def get_pending_rentals_admin():
                 'car_image': get_car_image_url(rental.car.image_filename),
                 'start_date': rental.start_date.strftime('%Y-%m-%d'),
                 'end_date': rental.end_date.strftime('%Y-%m-%d'),
-                'total_price': rental.total_price,
+                'total_price': float(rental.total_price),
+                'original_price': float(rental.original_price) if rental.original_price is not None else float(rental.total_price),
+                'discount_rate': float(rental.discount_rate or 0.0),
+                'admin_price_override': float(rental.admin_price_override) if rental.admin_price_override is not None else None,
                 'status': rental.status,
                 'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
                 'days': rental.days,
@@ -853,7 +910,10 @@ def get_all_rentals_admin():
                 'car_id': rental.car_id,
                 'start_date': rental.start_date.strftime('%Y-%m-%d'),
                 'end_date': rental.end_date.strftime('%Y-%m-%d'),
-                'total_price': rental.total_price,
+                'total_price': float(rental.total_price),
+                'original_price': float(rental.original_price) if rental.original_price is not None else float(rental.total_price),
+                'discount_rate': float(rental.discount_rate or 0.0),
+                'admin_price_override': float(rental.admin_price_override) if rental.admin_price_override is not None else None,
                 'status': rental.status,
                 'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
                 'customer_name': rental.customer_name,
@@ -891,8 +951,11 @@ def get_all_cars_admin():
                 'name': car.name,
                 'description': car.description,
                 'price_per_day': float(car.price_per_day),
+                'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
+                'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
                 'image_url': get_car_image_url(car.image_filename),
-                'available': available_today,
+                'available': bool(car.available),
+                'is_booked_today': not available_today,
                 'booked_dates': booked_dates,
                 'next_available_date': next_available,
                 'image_filename': car.image_filename,
@@ -953,8 +1016,23 @@ def update_car_admin(car_id):
                 except ValueError:
                     return jsonify({'success': False, 'error': 'Invalid price format'}), 400
             
+            if 'discount_rate' in request.form:
+                try:
+                    rate = float(request.form.get('discount_rate'))
+                    if rate < 0 or rate > 100:
+                        return jsonify({'success': False, 'error': 'Discount rate must be between 0 and 100'}), 400
+                    car.discount_rate = rate
+                except ValueError:
+                    return jsonify({'success': False, 'error': 'Invalid discount rate'}), 400
+
+            if 'discount_min_days' in request.form:
+                try:
+                    car.discount_min_days = max(1, int(request.form.get('discount_min_days')))
+                except ValueError:
+                    return jsonify({'success': False, 'error': 'Invalid minimum days'}), 400
+
             if 'available' in request.form:
-                car.available = request.form.get('available') == 'true'
+                car.available = _parse_bool(request.form.get('available'), car.available)
                 print(f"  Available updated: {car.available}")
         else:
             # JSON request for backward compatibility
@@ -971,8 +1049,21 @@ def update_car_admin(car_id):
                     car.price_per_day = new_price
                 except ValueError:
                     return jsonify({'success': False, 'error': 'Invalid price format'}), 400
+            if 'discount_rate' in data:
+                try:
+                    rate = float(data['discount_rate'])
+                    if rate < 0 or rate > 100:
+                        return jsonify({'success': False, 'error': 'Discount rate must be between 0 and 100'}), 400
+                    car.discount_rate = rate
+                except (ValueError, TypeError):
+                    return jsonify({'success': False, 'error': 'Invalid discount rate'}), 400
+            if 'discount_min_days' in data:
+                try:
+                    car.discount_min_days = max(1, int(data['discount_min_days']))
+                except (ValueError, TypeError):
+                    return jsonify({'success': False, 'error': 'Invalid minimum days'}), 400
             if 'available' in data:
-                car.available = bool(data['available'])
+                car.available = _parse_bool(data['available'], car.available)
         
         db.session.commit()
         print(f"✅ Car {car_id} updated successfully")
@@ -984,8 +1075,10 @@ def update_car_admin(car_id):
                 'id': car.id,
                 'name': car.name,
                 'description': car.description,
-                'price_per_day': car.price_per_day,
-                'available': car.available,
+                'price_per_day': float(car.price_per_day),
+                'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
+                'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                'available': bool(car.available),
                 'image_url': get_car_image_url(car.image_filename)
             }
         })
@@ -1041,14 +1134,18 @@ def add_car_admin():
             name = request.form.get('name')
             description = request.form.get('description')
             price_per_day = request.form.get('price_per_day')
-            available = request.form.get('available', 'true') == 'true'
+            discount_rate = request.form.get('discount_rate', '5')
+            discount_min_days = request.form.get('discount_min_days', '5')
+            available = _parse_bool(request.form.get('available'), True)
         else:
             # Fallback to JSON for backward compatibility
             data = request.get_json()
             name = data.get('name')
             description = data.get('description')
             price_per_day = data.get('price_per_day')
-            available = data.get('available', True)
+            discount_rate = data.get('discount_rate', 5)
+            discount_min_days = data.get('discount_min_days', 5)
+            available = _parse_bool(data.get('available'), True)
             image_filename = data.get('image_filename')
         
         # Debug print
@@ -1074,10 +1171,21 @@ def add_car_admin():
         except ValueError:
             return jsonify({'success': False, 'error': 'Invalid price format'}), 400
         
+        try:
+            rate_num = max(0.0, min(100.0, float(discount_rate)))
+        except (ValueError, TypeError):
+            rate_num = 5.0
+        try:
+            min_days_num = max(1, int(discount_min_days))
+        except (ValueError, TypeError):
+            min_days_num = 5
+
         car = Car(
             name=name,
             description=description,
             price_per_day=price,
+            discount_rate=rate_num,
+            discount_min_days=min_days_num,
             image_filename=image_filename,
             available=available
         )
@@ -1094,8 +1202,10 @@ def add_car_admin():
                 'id': car.id,
                 'name': car.name,
                 'description': car.description,
-                'price_per_day': car.price_per_day,
-                'available': car.available,
+                'price_per_day': float(car.price_per_day),
+                'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
+                'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                'available': bool(car.available),
                 'image_url': get_car_image_url(car.image_filename)
             }
         })
@@ -1104,6 +1214,61 @@ def add_car_admin():
         print(f"❌ Error adding car: {str(e)}")
         return jsonify({'success': False, 'error': str(e)}), 500
     
+@app.route('/api/admin/rentals/<int:rental_id>/price', methods=['PUT'])
+def update_rental_price_admin(rental_id):
+    """Allow admin to choose/override the final rental price."""
+    if not is_admin():
+        return jsonify({'success': False, 'error': 'Admin access required'}), 403
+    try:
+        rental = Rental.query.get_or_404(rental_id)
+        data = request.get_json() or {}
+        if 'total_price' not in data:
+            return jsonify({'success': False, 'error': 'Final price is required'}), 400
+        try:
+            final_price = round(float(data['total_price']), 2)
+        except (ValueError, TypeError):
+            return jsonify({'success': False, 'error': 'Invalid price format'}), 400
+        if final_price < 0:
+            return jsonify({'success': False, 'error': 'Price cannot be negative'}), 400
+
+        if rental.original_price is None:
+            rental.original_price = rental.total_price
+
+        rental.total_price = final_price
+        rental.admin_price_override = final_price
+
+        if 'discount_rate' in data and data['discount_rate'] not in (None, ''):
+            try:
+                rental.discount_rate = max(0.0, min(100.0, float(data['discount_rate'])))
+            except (ValueError, TypeError):
+                pass
+        elif rental.original_price and rental.original_price > 0:
+            if final_price < rental.original_price:
+                rental.discount_rate = round((1.0 - (final_price / rental.original_price)) * 100.0, 2)
+            else:
+                rental.discount_rate = 0.0
+
+        note = (data.get('notes') or '').strip()
+        ts = datetime.utcnow().strftime('%Y-%m-%d %H:%M')
+        price_note = f"[{ts}] Final price set to {final_price:.2f} DT" + (f" ({note})" if note else "")
+        rental.admin_notes = f"{rental.admin_notes}\n{price_note}" if rental.admin_notes else price_note
+
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'message': f'Final rental price updated to {final_price:.2f} DT',
+            'rental': {
+                'id': rental.id,
+                'original_price': float(rental.original_price),
+                'discount_rate': float(rental.discount_rate or 0.0),
+                'total_price': float(rental.total_price),
+                'admin_price_override': float(rental.admin_price_override)
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
 @app.route('/api/admin/rentals/<int:rental_id>/status', methods=['PUT'])
 def update_rental_status_admin(rental_id):
     """API to approve/reject rental requests"""
@@ -1181,7 +1346,10 @@ def get_active_rentals_admin():
                 'customer_phone': rental.customer_phone,
                 'start_date': rental.start_date.strftime('%Y-%m-%d'),
                 'end_date': rental.end_date.strftime('%Y-%m-%d'),
-                'total_price': rental.total_price,
+                'total_price': float(rental.total_price),
+                'original_price': float(rental.original_price) if rental.original_price is not None else float(rental.total_price),
+                'discount_rate': float(rental.discount_rate or 0.0),
+                'admin_price_override': float(rental.admin_price_override) if rental.admin_price_override is not None else None,
                 'days': rental.days,
                 'pickup_location': rental.pickup_location,
                 'created_at': rental.created_at.strftime('%Y-%m-%d %H:%M'),
@@ -1340,16 +1508,30 @@ def get_available_cars_for_dates():
         all_cars = Car.query.all()
         available_cars = []
         
+        days = (end_date - start_date).days + 1
         for car in all_cars:
+            # Disabled cars must never show as available
+            if not car.available:
+                continue
+
             # Check if car is available for the entire period
             is_available = check_car_availability_for_period(car.id, start_date, end_date)
-            
+
             if is_available:
+                pricing = car.calculate_price(days)
                 available_cars.append({
                     'id': car.id,
                     'name': car.name,
                     'description': car.description,
-                    'price_per_day': car.price_per_day,
+                    'price_per_day': float(car.price_per_day),
+                    'discount_rate': pricing['discount_rate'],
+                    'configured_discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
+                    'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                    'days': days,
+                    'original_price': pricing['original_price'],
+                    'total_price': pricing['final_price'],
+                    'has_discount': pricing['has_discount'],
+                    'savings': pricing['savings'],
                     'image_url': get_car_image_url(car.image_filename),
                     'available': True
                 })

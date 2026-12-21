@@ -276,6 +276,7 @@
             margin-top: 20px;
         }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/enhancements.css') }}">
 </head>
 <body>
     <nav class="navbar" style="background: #2c3e50; padding: 15px 0;">
@@ -295,9 +296,6 @@
                 </a>
                 <a href="{{ url_for('admin_users_page') }}" style="color: white; background: rgba(255,255,255,0.1); text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
                     <i class="fas fa-users"></i> Users
-                </a>
-                <a href="{{ url_for('admin_reports_page') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
-                    <i class="fas fa-chart-line"></i> Reports
                 </a>
                 <a href="{{ url_for('logout') }}" style="color: #ddd; text-decoration: none; padding: 8px 15px; border-radius: 5px; transition: all 0.3s;">
                     <i class="fas fa-sign-out-alt"></i> Logout
@@ -526,5 +524,6 @@
         document.addEventListener('DOMContentLoaded', loadUsers);
         setInterval(loadUsers, 60000);
     </script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
 </body>
 </html>

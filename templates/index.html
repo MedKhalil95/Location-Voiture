@@ -190,6 +190,7 @@
     }
 }
     </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/enhancements.css') }}">
 </head>
 <body>
     <nav class="navbar">
@@ -220,7 +221,7 @@
     
     <form id="dateFilterForm" class="date-filter-form">
         <div class="form-group date-input-group">
-            <label for="start_date"><i class="far fa-calendar"></i> Start Date</label>
+            <label for="start_date" data-i18n="start_date"><i class="far fa-calendar"></i> Start Date</label>
             <i class="fas fa-calendar-day"></i>
             <input type="date" id="start_date" name="start_date" class="form-control" required>
             <div class="days-display" id="startDateDisplay">
@@ -230,7 +231,7 @@
         </div>
         
         <div class="form-group date-input-group">
-            <label for="end_date"><i class="far fa-calendar"></i> End Date</label>
+            <label for="end_date" data-i18n="end_date"><i class="far fa-calendar"></i> End Date</label>
             <i class="fas fa-calendar-check"></i>
             <input type="date" id="end_date" name="end_date" class="form-control" required>
             <div class="days-display" id="endDateDisplay">
@@ -240,9 +241,9 @@
         </div>
         
         <div class="form-group">
-            <label for="pickup_location"><i class="fas fa-map-marker-alt"></i> Pickup Location</label>
+            <label for="pickup_location" data-i18n="pickup_location"><i class="fas fa-map-marker-alt"></i> Pickup Location</label>
             <select id="pickup_location" name="pickup_location" class="form-control" required>
-                <option value="">Select pickup location</option>
+                <option value="" data-i18n="select_pickup">Select pickup location</option>
                 <option value="Main Office - Downtown">Main Office - Downtown</option>
                 <option value="Airport Branch">Airport Branch</option>
                 <option value="City Center">City Center</option>
@@ -259,10 +260,10 @@
             </div>
             <div class="filter-actions">
                 <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-search"></i> Search Available Cars
+                    <i class="fas fa-search"></i> <span data-i18n="search_cars">Search Available Cars</span>
                 </button>
                 <button type="button" id="resetDates" class="reset-btn">
-                    <i class="fas fa-redo"></i> Reset
+                    <i class="fas fa-redo"></i> <span data-i18n="reset">Reset</span>
                 </button>
             </div>
         </div>
@@ -277,19 +278,11 @@
         </div>
     </div>
 </div>
-    </form>
-            
-            <div id="filterInfo" class="filter-info" style="display: none;">
-                <i class="fas fa-filter"></i>
-                <div>
-                    <strong>Showing cars available from <span id="filterStartDate"></span> to <span id="filterEndDate"></span></strong>
-                    <p id="filterMessage">Loading cars for selected period...</p>
-                </div>
-            </div>
+
         </div>
 
         <div class="section-header">
-            <h2>Available Cars</h2>
+            <h2 data-i18n="available_cars">Available Cars</h2>
             <p id="carsSubtitle">Select from our collection of reliable and comfortable vehicles</p>
         </div>
 
@@ -388,7 +381,10 @@
             }
             
             const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
-            document.getElementById('totalDays').textContent = `Rental Period: ${days} day${days !== 1 ? 's' : ''}`;
+            const _t = (k, fb) => (window.i18n ? window.i18n.t(k, fb) : fb);
+            const hint = days >= 5 ? ` · ${_t('discount_applied', '5% discount applied')}` : ` · 0% (${_t('days_discount_hint', '5% off for 5+ days')})`;
+            const dw = days === 1 ? _t('day_word', 'day') : _t('days_word', 'days');
+            document.getElementById('totalDays').textContent = `${_t('rental_period', 'Rental Period')}: ${days} ${dw}${hint}`;
         }
     }
     
@@ -553,37 +549,58 @@
         const end = new Date(endDate);
         const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
         
+        const _t = (k, fb) => (window.i18n ? window.i18n.t(k, fb) : fb);
         container.innerHTML = cars.map(car => {
-            const totalPrice = days * car.price_per_day;
-            
+            const minDays = car.discount_min_days || 5;
+            const rate = (car.discount_rate !== undefined && car.discount_rate !== null)
+                ? Number(car.discount_rate)
+                : (days >= minDays ? Number(car.configured_discount_rate ?? 5) : 0);
+            const originalPrice = Number(car.original_price !== undefined ? car.original_price : (days * car.price_per_day));
+            const hasDiscount = rate > 0 && days >= minDays;
+            const totalPrice = Number(car.total_price !== undefined ? car.total_price : (hasDiscount ? originalPrice * (1 - rate / 100) : originalPrice));
+            const savings = Math.max(0, originalPrice - totalPrice);
+            const dayWord = days === 1 ? _t('day_word', 'day') : _t('days_word', 'days');
+
+            const priceHtml = hasDiscount
+                ? `<div class="price-stack">
+                       <span class="price-old">${originalPrice.toFixed(0)} DT</span>
+                       <strong class="price-new">${totalPrice.toFixed(0)} DT</strong>
+                       <span class="discount-badge">-${rate}%</span>
+                   </div>
+                   <div class="savings-line">${_t('you_save', 'You save')} ${savings.toFixed(0)} DT</div>`
+                : `<div class="price-stack">
+                       <strong>${totalPrice.toFixed(0)} DT</strong>
+                       <span class="discount-badge rate-zero">0%</span>
+                   </div>`;
+
             return `
             <div class="car-card">
                 <div class="car-card-header">
-                    <img src="${car.image_url}" 
-                         alt="${car.name}" 
+                    <img src="${car.image_url}"
+                         alt="${car.name}"
                          class="car-image"
                          onerror="handleImageError(this)">
                     <div class="availability-badge available">
                         <i class="fas fa-check-circle"></i>
-                        Available for Selected Dates
+                        ${_t('available_selected', 'Available for your dates')}
                     </div>
                 </div>
                 <div class="car-info">
                     <h3>${car.name}</h3>
                     <p class="car-description">${car.description}</p>
-                    
+
                     <div class="rental-info">
                         <div class="rental-period">
                             <i class="fas fa-calendar-alt"></i>
-                            ${days} day${days !== 1 ? 's' : ''} rental
+                            ${days} ${dayWord}
                         </div>
                         <div class="rental-location">
                             <i class="fas fa-map-marker-alt"></i>
-                            Pickup: ${pickupLocation}
+                            ${_t('pickup_label', 'Pickup')}: ${pickupLocation}
                         </div>
                         <div class="price-total">
                             <i class="fas fa-tag"></i>
-                            Total: <strong>${totalPrice.toFixed(2)} DT</strong>
+                            ${_t('total_label', 'Total')}: ${priceHtml}
                         </div>
                     </div>
                     
@@ -857,5 +874,6 @@
         img.src = '/static/images/default-car.jpg';
     }
 </script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>
 </body>
 </html>

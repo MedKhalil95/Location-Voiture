@@ -157,8 +157,9 @@
                     </td>
                     <td>
                         <span class="availability-badge ${car.available ? 'available-badge' : 'unavailable-badge'}">
-                            ${car.available ? 'Available' : 'Unavailable'}
+                            ${car.available ? 'Available' : 'Disabled'}
                         </span>
+                        ${car.is_booked_today ? `<div class="booked-today-pill">Booked today</div>` : ''}
                     </td>
                     <td>
                         <div style="min-width: 120px;">
@@ -174,12 +175,18 @@
                         </div>
                     </td>
                     <td>
-                        <div class="d-flex gap-10" style="flex-wrap: nowrap;">
+                        <div class="admin-actions-group">
+                            <span class="admin-rate-chip" title="5+ day discount rate (0% under 5 days)">
+                                <span>5+d:</span>
+                                <input type="number" class="admin-rate-input" min="0" max="100" step="0.5"
+                                       value="${car.discount_rate ?? 5}"
+                                       onchange="updateCarDiscount(${car.id}, this.value)">%
+                            </span>
                             <button class="btn btn-info btn-sm" onclick="editCar(${car.id})" title="Edit">
                                 <i class="fas fa-edit"></i>
                             </button>
-                            <button class="btn btn-warning btn-sm" onclick="toggleAvailability(${car.id}, ${!car.available})" 
-                                    title="${car.available ? 'Mark as Unavailable' : 'Mark as Available'}">
+                            <button class="btn btn-warning btn-sm" onclick="toggleAvailability(${car.id}, ${!car.available})"
+                                    title="${car.available ? 'Disable car' : 'Enable car'}">
                                 <i class="fas ${car.available ? 'fa-ban' : 'fa-check'}"></i>
                             </button>
                             <button class="btn btn-danger btn-sm" onclick="deleteCar(${car.id})" title="Delete">
@@ -248,11 +255,17 @@
                     </div>
                     
                     <div class="car-card-actions">
+                        <span class="admin-rate-chip" title="5+ day discount rate (0% under 5 days)">
+                            <span>5+d discount:</span>
+                            <input type="number" class="admin-rate-input" min="0" max="100" step="0.5"
+                                   value="${car.discount_rate ?? 5}"
+                                   onchange="updateCarDiscount(${car.id}, this.value)">%
+                        </span>
                         <button class="btn btn-info btn-sm" onclick="editCar(${car.id})">
                             <i class="fas fa-edit"></i> Edit
                         </button>
                         <button class="btn btn-warning btn-sm" onclick="toggleAvailability(${car.id}, ${!car.available})">
-                            <i class="fas ${car.available ? 'fa-ban' : 'fa-check'}"></i> 
+                            <i class="fas ${car.available ? 'fa-ban' : 'fa-check'}"></i>
                             ${car.available ? 'Disable' : 'Enable'}
                         </button>
                         <button class="btn btn-danger btn-sm" onclick="deleteCar(${car.id})">
@@ -341,6 +354,9 @@
             document.getElementById('carForm').reset();
             document.getElementById('carId').value = '';
             document.getElementById('carAvailable').checked = true;
+            const dr = document.getElementById('carDiscountRate');
+            if (dr) dr.value = 5;
+            updateDiscountPreview();
             document.getElementById('imagePreview').style.display = 'none';
             document.getElementById('carModal').style.display = 'flex';
             
@@ -365,6 +381,9 @@
                     document.getElementById('carDescription').value = car.description;
                     document.getElementById('carPrice').value = car.price_per_day;
                     document.getElementById('carAvailable').checked = car.available;
+                    const dr = document.getElementById('carDiscountRate');
+                    if (dr) dr.value = car.discount_rate ?? 5;
+                    updateDiscountPreview();
                     
                     // Show current image if exists
                     if (car.image_url && car.image_url !== '/static/images/default-car.jpg') {
@@ -400,6 +419,8 @@
             carData.append('description', document.getElementById('carDescription').value.trim());
             carData.append('price_per_day', document.getElementById('carPrice').value);
             carData.append('available', document.getElementById('carAvailable').checked);
+            const dr = document.getElementById('carDiscountRate');
+            carData.append('discount_rate', dr ? dr.value : 5);
             
             if (selectedFile) {
                 carData.append('image', selectedFile);
@@ -519,3 +540,46 @@
             setInterval(loadCars, 30000);
         });
     
+        function updateDiscountPreview() {
+            const box = document.getElementById('discountPreviewBox');
+            if (!box) return;
+            const price = parseFloat(document.getElementById('carPrice')?.value) || 0;
+            const rate = Math.max(0, Math.min(100, parseFloat(document.getElementById('carDiscountRate')?.value) || 0));
+            const orig5 = price * 5;
+            const final5 = orig5 * (1 - rate / 100);
+            if (price <= 0) {
+                box.innerHTML = 'Enter a daily price to preview the 5-day total.';
+                return;
+            }
+            if (rate > 0) {
+                box.innerHTML = `5-day example: <span class="price-old">${orig5.toFixed(0)} DT</span> → <strong class="price-new">${final5.toFixed(0)} DT</strong> (-${rate}%) · Under 5 days: 0%`;
+            } else {
+                box.innerHTML = `5-day example: <strong>${orig5.toFixed(0)} DT</strong> (0% discount)`;
+            }
+        }
+
+        async function updateCarDiscount(carId, newRate) {
+            const rate = parseFloat(newRate);
+            if (isNaN(rate) || rate < 0 || rate > 100) {
+                showNotification('Discount rate must be between 0 and 100%', 'error');
+                loadCars();
+                return;
+            }
+            try {
+                const response = await fetch(`/api/admin/cars/${carId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ discount_rate: rate })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showNotification(`5+ day discount updated to ${rate}%`, 'success');
+                } else {
+                    showNotification(result.error || 'Failed to update discount rate', 'error');
+                    loadCars();
+                }
+            } catch (error) {
+                showNotification('Error updating discount rate', 'error');
+                loadCars();
+            }
+        }

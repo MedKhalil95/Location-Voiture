@@ -1,3 +1,61 @@
+
+function buildAdminPriceHtml(r) {
+    const orig = Number(r.original_price ?? r.total_price ?? 0);
+    const total = Number(r.total_price ?? 0);
+    const rate = Number(r.discount_rate ?? 0);
+    const hasDiscount = rate > 0 && orig > total;
+    const badge = rate > 0
+        ? `<span class="discount-badge">-${rate}%</span>`
+        : `<span class="discount-badge rate-zero">0%</span>`;
+    const priceLine = hasDiscount
+        ? `<span class="price-old">${orig.toFixed(2)} DT</span> <strong class="price-new">${total.toFixed(2)} DT</strong> ${badge}`
+        : `<strong>${total.toFixed(2)} DT</strong> ${badge}`;
+    const overrideTag = r.admin_price_override != null
+        ? `<span class="admin-override-tag">Admin price</span>`
+        : '';
+    return `
+        <p><i class="fas fa-tag"></i> Total: <span class="price-stack">${priceLine}</span> ${overrideTag}</p>
+        <div class="admin-final-price-box">
+            <label for="final-price-${r.id}">Final Price (DT):</label>
+            <input type="number" id="final-price-${r.id}" class="admin-final-price-input" min="0" step="0.5" value="${total.toFixed(2)}">
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveFinalRentalPrice(${r.id})">
+                <i class="fas fa-check"></i> Save Price
+            </button>
+        </div>
+    `;
+}
+
+async function saveFinalRentalPrice(rentalId) {
+    const input = document.getElementById(`final-price-${rentalId}`);
+    if (!input) return;
+    const finalPrice = parseFloat(input.value);
+    if (isNaN(finalPrice) || finalPrice < 0) {
+        alert('Please enter a valid non-negative price.');
+        return;
+    }
+    try {
+        const res = await fetch(`/api/admin/rentals/${rentalId}/price`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ total_price: finalPrice })
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (typeof showNotification === 'function') {
+                showNotification(data.message, 'success');
+            } else {
+                alert(data.message);
+            }
+            if (typeof loadPendingRequests === 'function') loadPendingRequests();
+            if (typeof loadAllRentals === 'function') loadAllRentals();
+        } else {
+            alert(data.error || 'Could not update price');
+        }
+    } catch (e) {
+        alert('Network error updating final price');
+    }
+}
+
 // static/js/admin-rental-requests.js
 let currentRentalId = null;
 let currentAction = null;
@@ -131,7 +189,7 @@ function displayRequests(requests) {
                         <div>
                             <h5>${request.car}</h5>
                             <p><i class="far fa-calendar"></i> ${request.start_date} to ${request.end_date} (${request.days} days)</p>
-                            <p><i class="fas fa-dollar-sign"></i> Total: ${request.total_price} DT</p>
+                            ${buildAdminPriceHtml(request)}
                         </div>
                     </div>
                 </div>
@@ -240,7 +298,7 @@ async function showCustomerDetails(rentalId) {
                         <div>
                             <h5>${rental.car}</h5>
                             <p><i class="far fa-calendar"></i> ${rental.start_date} to ${rental.end_date} (${rental.days} days)</p>
-                            <p><i class="fas fa-dollar-sign"></i> Total: ${rental.total_price} DT</p>
+                            ${buildAdminPriceHtml(rental)}
                         </div>
                     </div>
                 </div>
