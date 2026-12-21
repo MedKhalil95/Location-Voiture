@@ -2,7 +2,7 @@
 import os
 from flask import Flask, render_template, jsonify, request, redirect, session, url_for, flash
 from flask_migrate import Migrate
-from models import db, User, Car, Rental
+from models import db, User, Car, Rental, DEFAULT_DISCOUNT_TIERS, parse_discount_tiers, format_discount_tiers
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, date as date_type, timedelta
 import logging
@@ -54,6 +54,8 @@ def ensure_schema_columns():
                 db.session.execute(text("ALTER TABLE car ADD COLUMN discount_rate FLOAT NOT NULL DEFAULT 5.0"))
             if 'discount_min_days' not in car_cols:
                 db.session.execute(text("ALTER TABLE car ADD COLUMN discount_min_days INTEGER NOT NULL DEFAULT 5"))
+            if 'discount_tiers' not in car_cols:
+                db.session.execute(text(f"ALTER TABLE car ADD COLUMN discount_tiers TEXT NOT NULL DEFAULT '{DEFAULT_DISCOUNT_TIERS}'"))
 
         if 'rental' in table_names:
             rental_cols = {c['name'] for c in inspector.get_columns('rental')}
@@ -352,13 +354,16 @@ def get_available_cars():
                 next_available = get_next_available_date(car.id) if booked_dates else None
                 
                 is_enabled = bool(car.available)
+                tiers = car.get_tiers()
                 cars_data.append({
                     'id': car.id,
                     'name': car.name,
                     'description': car.description,
                     'price_per_day': float(car.price_per_day),
-                    'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
-                    'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                    'discount_rate': float(tiers[0]['rate']) if tiers else 5.0,
+                    'discount_min_days': int(tiers[0]['days']) if tiers else 5,
+                    'discount_tiers': tiers,
+                    'discount_tiers_str': format_discount_tiers(tiers),
                     'image_url': get_car_image_url(car.image_filename),
                     'available': is_enabled and available_today,
                     'car_available': is_enabled,
@@ -380,8 +385,8 @@ def get_available_cars():
                     'car_available': bool(car.available),
                     'is_disabled': not bool(car.available),
                     'is_booked_today': False,
-                    'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
-                    'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                    'discount_tiers': car.get_tiers(),
+                    'discount_tiers_str': format_discount_tiers(car.get_tiers()),
                     'booked_dates': [],
                     'next_available_date': None
                 })
@@ -465,12 +470,10 @@ def rent_car_page(car_id):
         flash('This car is currently unavailable for rental.')
         return redirect('/')
 
-    # Get dates and pickup location from query parameters
     start_date_param = request.args.get('start_date')
     end_date_param = request.args.get('end_date')
     pickup_location_param = request.args.get('pickup_location')
 
-    # Validate required parameters
     if not start_date_param or not end_date_param or not pickup_location_param:
         flash('Please select rental dates and pickup location first')
         return redirect('/')
@@ -487,17 +490,16 @@ def rent_car_page(car_id):
             flash('End date must be after start date')
             return redirect('/')
 
-        # Calculate days and discounted price
         days = (end_date - start_date).days + 1
         pricing = car.calculate_price(days)
+        tiers = car.get_tiers()
 
         car_dict = {
             'id': car.id,
             'name': car.name,
             'description': car.description,
             'price_per_day': float(car.price_per_day),
-            'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
-            'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+            'discount_tiers': tiers,
             'image_url': get_car_image_url(car.image_filename),
         }
 
@@ -586,9 +588,8 @@ def create_rental_request():
         
         pricing = car.calculate_price(days)
         
-        # Create rental without user_id (guest rental)
         rental = Rental(
-            user_id=None,  # Guest rental
+            user_id=None,
             car_id=int(data['car_id']),
             start_date=start_date,
             end_date=end_date,
@@ -946,13 +947,16 @@ def get_all_cars_admin():
             booked_dates = get_car_booked_dates(car.id)
             next_available = get_next_available_date(car.id) if booked_dates else None
             
+            tiers = car.get_tiers()
             cars_data.append({
                 'id': car.id,
                 'name': car.name,
                 'description': car.description,
                 'price_per_day': float(car.price_per_day),
-                'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
-                'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                'discount_rate': float(tiers[0]['rate']) if tiers else 5.0,
+                'discount_min_days': int(tiers[0]['days']) if tiers else 5,
+                'discount_tiers': tiers,
+                'discount_tiers_str': format_discount_tiers(tiers),
                 'image_url': get_car_image_url(car.image_filename),
                 'available': bool(car.available),
                 'is_booked_today': not available_today,
@@ -1016,24 +1020,23 @@ def update_car_admin(car_id):
                 except ValueError:
                     return jsonify({'success': False, 'error': 'Invalid price format'}), 400
             
-            if 'discount_rate' in request.form:
+            if 'discount_tiers' in request.form:
+                tiers = parse_discount_tiers(request.form.get('discount_tiers'))
+                car.discount_tiers = format_discount_tiers(tiers)
+                if tiers:
+                    car.discount_min_days = int(tiers[0]['days'])
+                    car.discount_rate = float(tiers[0]['rate'])
+
+            if 'discount_rate' in request.form and 'discount_tiers' not in request.form:
                 try:
                     rate = float(request.form.get('discount_rate'))
-                    if rate < 0 or rate > 100:
-                        return jsonify({'success': False, 'error': 'Discount rate must be between 0 and 100'}), 400
-                    car.discount_rate = rate
+                    if 0 <= rate <= 100:
+                        car.discount_rate = rate
                 except ValueError:
                     return jsonify({'success': False, 'error': 'Invalid discount rate'}), 400
 
-            if 'discount_min_days' in request.form:
-                try:
-                    car.discount_min_days = max(1, int(request.form.get('discount_min_days')))
-                except ValueError:
-                    return jsonify({'success': False, 'error': 'Invalid minimum days'}), 400
-
             if 'available' in request.form:
                 car.available = _parse_bool(request.form.get('available'), car.available)
-                print(f"  Available updated: {car.available}")
         else:
             # JSON request for backward compatibility
             data = request.get_json()
@@ -1049,19 +1052,19 @@ def update_car_admin(car_id):
                     car.price_per_day = new_price
                 except ValueError:
                     return jsonify({'success': False, 'error': 'Invalid price format'}), 400
-            if 'discount_rate' in data:
+            if 'discount_tiers' in data:
+                tiers = parse_discount_tiers(data['discount_tiers'])
+                car.discount_tiers = format_discount_tiers(tiers)
+                if tiers:
+                    car.discount_min_days = int(tiers[0]['days'])
+                    car.discount_rate = float(tiers[0]['rate'])
+            if 'discount_rate' in data and 'discount_tiers' not in data:
                 try:
                     rate = float(data['discount_rate'])
-                    if rate < 0 or rate > 100:
-                        return jsonify({'success': False, 'error': 'Discount rate must be between 0 and 100'}), 400
-                    car.discount_rate = rate
+                    if 0 <= rate <= 100:
+                        car.discount_rate = rate
                 except (ValueError, TypeError):
                     return jsonify({'success': False, 'error': 'Invalid discount rate'}), 400
-            if 'discount_min_days' in data:
-                try:
-                    car.discount_min_days = max(1, int(data['discount_min_days']))
-                except (ValueError, TypeError):
-                    return jsonify({'success': False, 'error': 'Invalid minimum days'}), 400
             if 'available' in data:
                 car.available = _parse_bool(data['available'], car.available)
         
@@ -1076,8 +1079,8 @@ def update_car_admin(car_id):
                 'name': car.name,
                 'description': car.description,
                 'price_per_day': float(car.price_per_day),
-                'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
-                'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                'discount_tiers': car.get_tiers(),
+                'discount_tiers_str': format_discount_tiers(car.get_tiers()),
                 'available': bool(car.available),
                 'image_url': get_car_image_url(car.image_filename)
             }
@@ -1134,8 +1137,7 @@ def add_car_admin():
             name = request.form.get('name')
             description = request.form.get('description')
             price_per_day = request.form.get('price_per_day')
-            discount_rate = request.form.get('discount_rate', '5')
-            discount_min_days = request.form.get('discount_min_days', '5')
+            discount_tiers_raw = request.form.get('discount_tiers', DEFAULT_DISCOUNT_TIERS)
             available = _parse_bool(request.form.get('available'), True)
         else:
             # Fallback to JSON for backward compatibility
@@ -1143,8 +1145,7 @@ def add_car_admin():
             name = data.get('name')
             description = data.get('description')
             price_per_day = data.get('price_per_day')
-            discount_rate = data.get('discount_rate', 5)
-            discount_min_days = data.get('discount_min_days', 5)
+            discount_tiers_raw = data.get('discount_tiers', DEFAULT_DISCOUNT_TIERS)
             available = _parse_bool(data.get('available'), True)
             image_filename = data.get('image_filename')
         
@@ -1171,21 +1172,15 @@ def add_car_admin():
         except ValueError:
             return jsonify({'success': False, 'error': 'Invalid price format'}), 400
         
-        try:
-            rate_num = max(0.0, min(100.0, float(discount_rate)))
-        except (ValueError, TypeError):
-            rate_num = 5.0
-        try:
-            min_days_num = max(1, int(discount_min_days))
-        except (ValueError, TypeError):
-            min_days_num = 5
-
+        tiers = parse_discount_tiers(discount_tiers_raw)
+        tiers_str = format_discount_tiers(tiers)
         car = Car(
             name=name,
             description=description,
             price_per_day=price,
-            discount_rate=rate_num,
-            discount_min_days=min_days_num,
+            discount_min_days=int(tiers[0]['days']) if tiers else 5,
+            discount_rate=float(tiers[0]['rate']) if tiers else 5.0,
+            discount_tiers=tiers_str,
             image_filename=image_filename,
             available=available
         )
@@ -1203,8 +1198,8 @@ def add_car_admin():
                 'name': car.name,
                 'description': car.description,
                 'price_per_day': float(car.price_per_day),
-                'discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
-                'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                'discount_tiers': car.get_tiers(),
+                'discount_tiers_str': format_discount_tiers(car.get_tiers()),
                 'available': bool(car.available),
                 'image_url': get_car_image_url(car.image_filename)
             }
@@ -1510,23 +1505,22 @@ def get_available_cars_for_dates():
         
         days = (end_date - start_date).days + 1
         for car in all_cars:
-            # Disabled cars must never show as available
             if not car.available:
                 continue
 
-            # Check if car is available for the entire period
             is_available = check_car_availability_for_period(car.id, start_date, end_date)
 
             if is_available:
                 pricing = car.calculate_price(days)
+                tiers = car.get_tiers()
                 available_cars.append({
                     'id': car.id,
                     'name': car.name,
                     'description': car.description,
                     'price_per_day': float(car.price_per_day),
                     'discount_rate': pricing['discount_rate'],
-                    'configured_discount_rate': float(car.discount_rate if car.discount_rate is not None else 5.0),
-                    'discount_min_days': int(car.discount_min_days if car.discount_min_days is not None else 5),
+                    'discount_tiers': tiers,
+                    'discount_tiers_str': format_discount_tiers(tiers),
                     'days': days,
                     'original_price': pricing['original_price'],
                     'total_price': pricing['final_price'],

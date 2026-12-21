@@ -41,11 +41,8 @@ async function saveFinalRentalPrice(rentalId) {
         });
         const data = await res.json();
         if (data.success) {
-            if (typeof showNotification === 'function') {
-                showNotification(data.message, 'success');
-            } else {
-                alert(data.message);
-            }
+            if (typeof showNotification === 'function') showNotification(data.message, 'success');
+            else alert(data.message);
             if (typeof loadPendingRequests === 'function') loadPendingRequests();
             if (typeof loadAllRentals === 'function') loadAllRentals();
         } else {

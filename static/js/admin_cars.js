@@ -176,11 +176,12 @@
                     </td>
                     <td>
                         <div class="admin-actions-group">
-                            <span class="admin-rate-chip" title="5+ day discount rate (0% under 5 days)">
-                                <span>5+d:</span>
-                                <input type="number" class="admin-rate-input" min="0" max="100" step="0.5"
-                                       value="${car.discount_rate ?? 5}"
-                                       onchange="updateCarDiscount(${car.id}, this.value)">%
+                            <span class="admin-tiers-inline" title="Format: days:percent (e.g. 5:5,10:10,15:15)">
+                                <span>d:</span>
+                                <input type="text" class="admin-tiers-input" id="tiers-${car.id}"
+                                       value="${car.discount_tiers_str || '5:5,10:10,15:15'}"
+                                       onchange="updateCarTiers(${car.id}, this.value)">
+                                <button type="button" class="admin-tier-save-btn" onclick="updateCarTiers(${car.id}, document.getElementById('tiers-${car.id}').value)">OK</button>
                             </span>
                             <button class="btn btn-info btn-sm" onclick="editCar(${car.id})" title="Edit">
                                 <i class="fas fa-edit"></i>
@@ -255,11 +256,11 @@
                     </div>
                     
                     <div class="car-card-actions">
-                        <span class="admin-rate-chip" title="5+ day discount rate (0% under 5 days)">
-                            <span>5+d discount:</span>
-                            <input type="number" class="admin-rate-input" min="0" max="100" step="0.5"
-                                   value="${car.discount_rate ?? 5}"
-                                   onchange="updateCarDiscount(${car.id}, this.value)">%
+                        <span class="admin-tiers-inline" title="Format: days:percent (e.g. 5:5,10:10,15:15)">
+                            <span>d:</span>
+                            <input type="text" class="admin-tiers-input" id="mobile-tiers-${car.id}"
+                                   value="${car.discount_tiers_str || '5:5,10:10,15:15'}">
+                            <button type="button" class="admin-tier-save-btn" onclick="updateCarTiers(${car.id}, document.getElementById('mobile-tiers-${car.id}').value)">Save</button>
                         </span>
                         <button class="btn btn-info btn-sm" onclick="editCar(${car.id})">
                             <i class="fas fa-edit"></i> Edit
@@ -354,9 +355,7 @@
             document.getElementById('carForm').reset();
             document.getElementById('carId').value = '';
             document.getElementById('carAvailable').checked = true;
-            const dr = document.getElementById('carDiscountRate');
-            if (dr) dr.value = 5;
-            updateDiscountPreview();
+            setTierEditorRows([{days: 5, rate: 5}, {days: 10, rate: 10}, {days: 15, rate: 15}]);
             document.getElementById('imagePreview').style.display = 'none';
             document.getElementById('carModal').style.display = 'flex';
             
@@ -381,9 +380,7 @@
                     document.getElementById('carDescription').value = car.description;
                     document.getElementById('carPrice').value = car.price_per_day;
                     document.getElementById('carAvailable').checked = car.available;
-                    const dr = document.getElementById('carDiscountRate');
-                    if (dr) dr.value = car.discount_rate ?? 5;
-                    updateDiscountPreview();
+                    setTierEditorRows(Array.isArray(car.discount_tiers) && car.discount_tiers.length ? car.discount_tiers : [{days: 5, rate: 5}, {days: 10, rate: 10}, {days: 15, rate: 15}]);
                     
                     // Show current image if exists
                     if (car.image_url && car.image_url !== '/static/images/default-car.jpg') {
@@ -419,8 +416,7 @@
             carData.append('description', document.getElementById('carDescription').value.trim());
             carData.append('price_per_day', document.getElementById('carPrice').value);
             carData.append('available', document.getElementById('carAvailable').checked);
-            const dr = document.getElementById('carDiscountRate');
-            carData.append('discount_rate', dr ? dr.value : 5);
+            carData.append('discount_tiers', collectTierEditorString());
             
             if (selectedFile) {
                 carData.append('image', selectedFile);
@@ -540,46 +536,83 @@
             setInterval(loadCars, 30000);
         });
     
+        function setTierEditorRows(tiers) {
+            const container = document.getElementById('tierEditor');
+            if (!container) return;
+            container.innerHTML = '';
+            (tiers || []).forEach(t => addTierRow(t.days, t.rate));
+            updateDiscountPreview();
+        }
+
+        function addTierRow(daysVal = '', rateVal = '') {
+            const container = document.getElementById('tierEditor');
+            if (!container) return;
+            const row = document.createElement('div');
+            row.className = 'tier-row';
+            row.innerHTML = `
+                <input type="number" class="tier-days" min="1" step="1" value="${daysVal}" placeholder="5" oninput="updateDiscountPreview()">
+                <span class="tier-label">d →</span>
+                <input type="number" class="tier-rate" min="0" max="100" step="0.5" value="${rateVal}" placeholder="5" oninput="updateDiscountPreview()">
+                <span class="tier-label">%</span>
+                <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove(); updateDiscountPreview();">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            container.appendChild(row);
+        }
+
+        function collectTierEditorList() {
+            const rows = document.querySelectorAll('#tierEditor .tier-row');
+            const list = [];
+            rows.forEach(r => {
+                const d = parseInt(r.querySelector('.tier-days')?.value, 10);
+                const rt = parseFloat(r.querySelector('.tier-rate')?.value);
+                if (!isNaN(d) && d >= 1 && !isNaN(rt) && rt >= 0 && rt <= 100) {
+                    list.push({ days: d, rate: rt });
+                }
+            });
+            return list.sort((a, b) => a.days - b.days);
+        }
+
+        function collectTierEditorString() {
+            return collectTierEditorList().map(t => `${t.days}:${t.rate}`).join(',');
+        }
+
         function updateDiscountPreview() {
             const box = document.getElementById('discountPreviewBox');
             if (!box) return;
             const price = parseFloat(document.getElementById('carPrice')?.value) || 0;
-            const rate = Math.max(0, Math.min(100, parseFloat(document.getElementById('carDiscountRate')?.value) || 0));
-            const orig5 = price * 5;
-            const final5 = orig5 * (1 - rate / 100);
-            if (price <= 0) {
-                box.innerHTML = 'Enter a daily price to preview the 5-day total.';
+            const tiers = collectTierEditorList();
+            if (price <= 0 || tiers.length === 0) {
+                box.innerHTML = 'Enter a daily price and at least one tier (e.g. 5d → 5%, 10d → 10%, 15d → 15%).';
                 return;
             }
-            if (rate > 0) {
-                box.innerHTML = `5-day example: <span class="price-old">${orig5.toFixed(0)} DT</span> → <strong class="price-new">${final5.toFixed(0)} DT</strong> (-${rate}%) · Under 5 days: 0%`;
-            } else {
-                box.innerHTML = `5-day example: <strong>${orig5.toFixed(0)} DT</strong> (0% discount)`;
-            }
+            box.innerHTML = tiers.map(t => {
+                const orig = price * t.days;
+                const finalP = orig * (1 - t.rate / 100);
+                return `<strong>${t.days}d:</strong> <span class="price-old">${orig.toFixed(0)} DT</span> → <strong class="price-new">${finalP.toFixed(0)} DT</strong> (-${t.rate}%)`;
+            }).join(' &nbsp;·&nbsp; ');
         }
 
-        async function updateCarDiscount(carId, newRate) {
-            const rate = parseFloat(newRate);
-            if (isNaN(rate) || rate < 0 || rate > 100) {
-                showNotification('Discount rate must be between 0 and 100%', 'error');
-                loadCars();
+        async function updateCarTiers(carId, rawStr) {
+            if (!rawStr || !rawStr.trim()) {
+                showNotification('Enter tiers like 5:5,10:10,15:15', 'error');
                 return;
             }
             try {
                 const response = await fetch(`/api/admin/cars/${carId}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ discount_rate: rate })
+                    body: JSON.stringify({ discount_tiers: rawStr.trim() })
                 });
                 const result = await response.json();
                 if (result.success) {
-                    showNotification(`5+ day discount updated to ${rate}%`, 'success');
-                } else {
-                    showNotification(result.error || 'Failed to update discount rate', 'error');
+                    showNotification(`Discount tiers saved (${result.car?.discount_tiers_str || rawStr})`, 'success');
                     loadCars();
+                } else {
+                    showNotification(result.error || 'Failed to update discount tiers', 'error');
                 }
             } catch (error) {
-                showNotification('Error updating discount rate', 'error');
-                loadCars();
+                showNotification('Error updating discount tiers', 'error');
             }
         }

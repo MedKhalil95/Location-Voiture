@@ -1,4 +1,4 @@
-/* enhancements.css - Pricing discount badges, admin controls, EN/FR/AR switcher, RTL & mobile polish */
+/* enhancements.css - Tiered discounts, admin controls, EN/FR/AR switcher, RTL & mobile polish */
 
 /* Language Switcher */
 .lang-switcher {
@@ -31,7 +31,7 @@
   padding: 5px 10px;
   border-radius: 999px;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s, transform 0.15s;
+  transition: background 0.2s, color 0.2s;
   line-height: 1;
 }
 
@@ -45,7 +45,6 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
-/* On light navbars (if any) */
 .navbar:not(.admin-navbar) .lang-switcher {
   background: rgba(15, 23, 42, 0.08);
   border-color: rgba(15, 23, 42, 0.15);
@@ -108,14 +107,7 @@
   margin-top: 2px;
 }
 
-.price-highlight-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Admin discount rate beside Edit / Disable / Delete */
+/* Admin actions & inline editable tier rules beside Edit / Disable / Delete */
 .admin-actions-group {
   display: flex;
   flex-wrap: wrap;
@@ -123,35 +115,80 @@
   gap: 6px;
 }
 
-.admin-rate-chip {
+.admin-tiers-inline {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   background: #f0fdf4;
   border: 1px solid #bbf7d0;
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 0.78rem;
+  border-radius: 7px;
+  padding: 3px 6px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #166534;
-  white-space: nowrap;
+  direction: ltr;
 }
 
-.admin-rate-input {
-  width: 48px;
+.admin-tiers-inline input.admin-tiers-input {
+  width: 118px;
   border: none;
   background: transparent;
+  font-size: 0.76rem;
   font-weight: 700;
-  font-size: 0.8rem;
   color: #166534;
-  text-align: center;
-  padding: 1px 0;
   outline: none;
+  padding: 2px 4px;
 }
 
-.admin-rate-input:focus {
+.admin-tiers-inline input.admin-tiers-input:focus {
   background: #ffffff;
-  border-radius: 3px;
+  border-radius: 4px;
+}
+
+.admin-tier-save-btn {
+  border: none;
+  background: #16a34a;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Dynamic Tier Rows inside Add/Edit Car Modal */
+.tier-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tier-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tier-row input[type="number"] {
+  width: 82px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.tier-row .tier-label {
+  font-size: 0.85rem;
+  color: #475569;
+  font-weight: 600;
+}
+
+.tier-add-btn {
+  align-self: flex-start;
+  margin-top: 4px;
 }
 
 /* Admin Final Price Override Box on rental cards */
@@ -193,7 +230,6 @@
   border-radius: 999px;
 }
 
-/* Separate booked-today indicator in admin */
 .booked-today-pill {
   display: inline-block;
   margin-top: 4px;
@@ -205,15 +241,15 @@
   color: #92400e;
 }
 
-/* Discount preview inside Add/Edit Car modal */
 .discount-preview-box {
   margin-top: 8px;
   padding: 8px 12px;
   border-radius: 8px;
   background: #f0fdf4;
   border: 1px solid #bbf7d0;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   color: #14532d;
+  line-height: 1.5;
 }
 
 /* RTL Support for Arabic */
@@ -276,11 +312,16 @@ html[dir="rtl"] .floating-whatsapp {
     gap: 8px !important;
   }
 
-  .car-card-actions .admin-rate-chip {
+  .car-card-actions .admin-tiers-inline {
     order: -1;
     width: 100%;
-    justify-content: center;
-    padding: 6px 10px;
+    justify-content: space-between;
+    padding: 6px 8px;
+  }
+
+  .car-card-actions .admin-tiers-inline input.admin-tiers-input {
+    flex: 1;
+    width: auto;
   }
 
   .car-card-actions .btn {

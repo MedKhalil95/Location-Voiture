@@ -221,7 +221,7 @@
     
     <form id="dateFilterForm" class="date-filter-form">
         <div class="form-group date-input-group">
-            <label for="start_date" data-i18n="start_date"><i class="far fa-calendar"></i> Start Date</label>
+            <label for="start_date"><i class="far fa-calendar"></i> Start Date</label>
             <i class="fas fa-calendar-day"></i>
             <input type="date" id="start_date" name="start_date" class="form-control" required>
             <div class="days-display" id="startDateDisplay">
@@ -231,7 +231,7 @@
         </div>
         
         <div class="form-group date-input-group">
-            <label for="end_date" data-i18n="end_date"><i class="far fa-calendar"></i> End Date</label>
+            <label for="end_date"><i class="far fa-calendar"></i> End Date</label>
             <i class="fas fa-calendar-check"></i>
             <input type="date" id="end_date" name="end_date" class="form-control" required>
             <div class="days-display" id="endDateDisplay">
@@ -241,9 +241,9 @@
         </div>
         
         <div class="form-group">
-            <label for="pickup_location" data-i18n="pickup_location"><i class="fas fa-map-marker-alt"></i> Pickup Location</label>
+            <label for="pickup_location"><i class="fas fa-map-marker-alt"></i> Pickup Location</label>
             <select id="pickup_location" name="pickup_location" class="form-control" required>
-                <option value="" data-i18n="select_pickup">Select pickup location</option>
+                <option value="">Select pickup location</option>
                 <option value="Main Office - Downtown">Main Office - Downtown</option>
                 <option value="Airport Branch">Airport Branch</option>
                 <option value="City Center">City Center</option>
@@ -260,10 +260,10 @@
             </div>
             <div class="filter-actions">
                 <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-search"></i> <span data-i18n="search_cars">Search Available Cars</span>
+                    <i class="fas fa-search"></i> Search Available Cars
                 </button>
                 <button type="button" id="resetDates" class="reset-btn">
-                    <i class="fas fa-redo"></i> <span data-i18n="reset">Reset</span>
+                    <i class="fas fa-redo"></i> Reset
                 </button>
             </div>
         </div>
@@ -282,7 +282,7 @@
         </div>
 
         <div class="section-header">
-            <h2 data-i18n="available_cars">Available Cars</h2>
+            <h2>Available Cars</h2>
             <p id="carsSubtitle">Select from our collection of reliable and comfortable vehicles</p>
         </div>
 
@@ -382,7 +382,13 @@
             
             const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
             const _t = (k, fb) => (window.i18n ? window.i18n.t(k, fb) : fb);
-            const hint = days >= 5 ? ` · ${_t('discount_applied', '5% discount applied')}` : ` · 0% (${_t('days_discount_hint', '5% off for 5+ days')})`;
+            let tierRate = 0;
+            if (days >= 15) tierRate = 15;
+            else if (days >= 10) tierRate = 10;
+            else if (days >= 5) tierRate = 5;
+            const hint = tierRate > 0
+                ? ` · -${tierRate}% (${_t('discount_applied', 'discount applied')})`
+                : ` · 0% (${_t('days_discount_hint', '5% at 5d · 10% at 10d · 15% at 15d')})`;
             const dw = days === 1 ? _t('day_word', 'day') : _t('days_word', 'days');
             document.getElementById('totalDays').textContent = `${_t('rental_period', 'Rental Period')}: ${days} ${dw}${hint}`;
         }
@@ -551,12 +557,15 @@
         
         const _t = (k, fb) => (window.i18n ? window.i18n.t(k, fb) : fb);
         container.innerHTML = cars.map(car => {
-            const minDays = car.discount_min_days || 5;
-            const rate = (car.discount_rate !== undefined && car.discount_rate !== null)
-                ? Number(car.discount_rate)
-                : (days >= minDays ? Number(car.configured_discount_rate ?? 5) : 0);
+            const tiers = Array.isArray(car.discount_tiers) ? car.discount_tiers : [{days:5, rate:5},{days:10, rate:10},{days:15, rate:15}];
+            let rate = 0;
+            if (car.discount_rate !== undefined && car.discount_rate !== null) {
+                rate = Number(car.discount_rate);
+            } else {
+                tiers.forEach(tr => { if (days >= Number(tr.days)) rate = Number(tr.rate); });
+            }
             const originalPrice = Number(car.original_price !== undefined ? car.original_price : (days * car.price_per_day));
-            const hasDiscount = rate > 0 && days >= minDays;
+            const hasDiscount = rate > 0;
             const totalPrice = Number(car.total_price !== undefined ? car.total_price : (hasDiscount ? originalPrice * (1 - rate / 100) : originalPrice));
             const savings = Math.max(0, originalPrice - totalPrice);
             const dayWord = days === 1 ? _t('day_word', 'day') : _t('days_word', 'days');
