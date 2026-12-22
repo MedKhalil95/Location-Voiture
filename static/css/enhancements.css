@@ -46,17 +46,17 @@
 }
 
 .navbar:not(.admin-navbar) .lang-switcher {
-  background: rgba(15, 23, 42, 0.08);
-  border-color: rgba(15, 23, 42, 0.15);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .navbar:not(.admin-navbar) .lang-btn {
-  color: #1e293b;
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .navbar:not(.admin-navbar) .lang-btn.active {
-  background: #2563eb;
-  color: #ffffff;
+  background: #ffffff;
+  color: #3b4cca;
 }
 
 /* Discounted Price Display */

@@ -268,15 +268,6 @@
             </div>
         </div>
     </form>
-    
-    <div id="filterInfo" class="filter-info" style="display: none;">
-        <i class="fas fa-filter"></i>
-        <div>
-            <strong>Showing cars available from <span id="filterStartDate"></span> to <span id="filterEndDate"></span></strong>
-            <p id="filterMessage">Loading cars for selected period...</p>
-            <p><i class="fas fa-map-marker-alt"></i> Pickup: <span id="filterPickupLocation"></span></p>
-        </div>
-    </div>
 </div>
 
         </div>
@@ -487,17 +478,7 @@
         }
     }
     
-    function showFilterInfo(startDate, endDate, pickupLocation) {
-        const filterInfo = document.getElementById('filterInfo');
-        const filterStartDate = document.getElementById('filterStartDate');
-        const filterEndDate = document.getElementById('filterEndDate');
-        const filterPickupLocation = document.getElementById('filterPickupLocation');
-        const filterMessage = document.getElementById('filterMessage');
-        
-        const startFormatted = new Date(startDate).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric'
-        });
+    function showFilterInfo() {});
         
         const endFormatted = new Date(endDate).toLocaleDateString('en-US', {
             month: 'short',
@@ -518,10 +499,7 @@
         filterInfo.classList.add('filter-active');
     }
     
-    function hideFilterInfo() {
-        document.getElementById('filterInfo').style.display = 'none';
-        document.getElementById('filterInfo').classList.remove('filter-active');
-    }
+    function hideFilterInfo() {}
     
     function updateCarsSubtitle(startDate = null, endDate = null, pickupLocation = null) {
         const subtitle = document.getElementById('carsSubtitle');
