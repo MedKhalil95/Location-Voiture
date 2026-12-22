@@ -176,13 +176,7 @@
                     </td>
                     <td>
                         <div class="admin-actions-group">
-                            <span class="admin-tiers-inline" title="Format: days:percent (e.g. 5:5,10:10,15:15)">
-                                <span>d:</span>
-                                <input type="text" class="admin-tiers-input" id="tiers-${car.id}"
-                                       value="${car.discount_tiers_str || '5:5,10:10,15:15'}"
-                                       onchange="updateCarTiers(${car.id}, this.value)">
-                                <button type="button" class="admin-tier-save-btn" onclick="updateCarTiers(${car.id}, document.getElementById('tiers-${car.id}').value)">OK</button>
-                            </span>
+                            ${buildTierSelectControls(car, 'desktop')}
                             <button class="btn btn-info btn-sm" onclick="editCar(${car.id})" title="Edit">
                                 <i class="fas fa-edit"></i>
                             </button>
@@ -256,12 +250,7 @@
                     </div>
                     
                     <div class="car-card-actions">
-                        <span class="admin-tiers-inline" title="Format: days:percent (e.g. 5:5,10:10,15:15)">
-                            <span>d:</span>
-                            <input type="text" class="admin-tiers-input" id="mobile-tiers-${car.id}"
-                                   value="${car.discount_tiers_str || '5:5,10:10,15:15'}">
-                            <button type="button" class="admin-tier-save-btn" onclick="updateCarTiers(${car.id}, document.getElementById('mobile-tiers-${car.id}').value)">Save</button>
-                        </span>
+                        ${buildTierSelectControls(car, 'mobile')}
                         <button class="btn btn-info btn-sm" onclick="editCar(${car.id})">
                             <i class="fas fa-edit"></i> Edit
                         </button>
@@ -544,16 +533,139 @@
             updateDiscountPreview();
         }
 
-        function addTierRow(daysVal = '', rateVal = '') {
+        const TIER_DAY_OPTIONS = [3, 5, 7, 10, 14, 15, 20, 30];
+        const TIER_RATE_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 50];
+        const CAR_TIERS_MAP = {};
+
+        function getCarTiersArray(car) {
+            if (Array.isArray(car.discount_tiers) && car.discount_tiers.length) {
+                return car.discount_tiers.map(t => ({ days: Number(t.days), rate: Number(t.rate) }));
+            }
+            return [{ days: 5, rate: 5 }, { days: 10, rate: 10 }, { days: 15, rate: 15 }];
+        }
+
+        function getRateForTierDay(carId, dayVal) {
+            const tiers = CAR_TIERS_MAP[carId] || [{ days: 5, rate: 5 }, { days: 10, rate: 10 }, { days: 15, rate: 15 }];
+            const exact = tiers.find(t => Number(t.days) === Number(dayVal));
+            return exact ? Number(exact.rate) : 0;
+        }
+
+        function buildTierSelectControls(car, prefix) {
+            const tiers = getCarTiersArray(car);
+            CAR_TIERS_MAP[car.id] = tiers;
+            const daySet = new Set(TIER_DAY_OPTIONS);
+            tiers.forEach(t => daySet.add(Number(t.days)));
+            const daysList = Array.from(daySet).sort((a, b) => a - b);
+
+            const rateSet = new Set(TIER_RATE_OPTIONS);
+            tiers.forEach(t => rateSet.add(Number(t.rate)));
+            const ratesList = Array.from(rateSet).sort((a, b) => a - b);
+
+            const defaultDay = tiers.find(t => t.days === 5) ? 5 : tiers[0].days;
+            const defaultRate = getRateForTierDay(car.id, defaultDay);
+
+            const dayOptionsHtml = daysList.map(d =>
+                `<option value="${d}" ${Number(d) === Number(defaultDay) ? 'selected' : ''}>${d} days</option>`
+            ).join('');
+
+            const rateOptionsHtml = ratesList.map(r =>
+                `<option value="${r}" ${Number(r) === Number(defaultRate) ? 'selected' : ''}>${r}%</option>`
+            ).join('');
+
+            return `
+                <div class="admin-tier-select-group" title="Choose rental days and discount rate">
+                    <select class="admin-tier-select" id="${prefix}-tier-days-${car.id}"
+                            onchange="onTierDaySelectChange(${car.id}, '${prefix}')">
+                        ${dayOptionsHtml}
+                    </select>
+                    <span class="admin-tier-arrow">→</span>
+                    <select class="admin-tier-select" id="${prefix}-tier-rate-${car.id}"
+                            onchange="onTierRateSelectChange(${car.id}, '${prefix}')">
+                        ${rateOptionsHtml}
+                    </select>
+                </div>
+            `;
+        }
+
+        function onTierDaySelectChange(carId, prefix) {
+            const daySel = document.getElementById(`${prefix}-tier-days-${carId}`);
+            const rateSel = document.getElementById(`${prefix}-tier-rate-${carId}`);
+            if (!daySel || !rateSel) return;
+            const selectedDay = parseInt(daySel.value, 10);
+            const currentRate = getRateForTierDay(carId, selectedDay);
+            let opt = Array.from(rateSel.options).find(o => Number(o.value) === Number(currentRate));
+            if (!opt) {
+                opt = new Option(`${currentRate}%`, String(currentRate));
+                rateSel.add(opt);
+            }
+            rateSel.value = String(currentRate);
+        }
+
+        async function onTierRateSelectChange(carId, prefix) {
+            const daySel = document.getElementById(`${prefix}-tier-days-${carId}`);
+            const rateSel = document.getElementById(`${prefix}-tier-rate-${carId}`);
+            if (!daySel || !rateSel) return;
+            const selectedDay = parseInt(daySel.value, 10);
+            const selectedRate = parseFloat(rateSel.value);
+
+            const current = [...(CAR_TIERS_MAP[carId] || [{ days: 5, rate: 5 }, { days: 10, rate: 10 }, { days: 15, rate: 15 }])];
+            const idx = current.findIndex(t => Number(t.days) === selectedDay);
+            if (idx >= 0) {
+                if (selectedRate === 0) {
+                    current.splice(idx, 1);
+                } else {
+                    current[idx].rate = selectedRate;
+                }
+            } else if (selectedRate > 0) {
+                current.push({ days: selectedDay, rate: selectedRate });
+            }
+            current.sort((a, b) => a.days - b.days);
+            const payloadStr = current.length
+                ? current.map(t => `${t.days}:${t.rate}`).join(',')
+                : `${selectedDay}:0`;
+
+            try {
+                const response = await fetch(`/api/admin/cars/${carId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ discount_tiers: payloadStr })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    CAR_TIERS_MAP[carId] = current;
+                    showNotification(`Updated: ${selectedDay} days → ${selectedRate}% discount`, 'success');
+                } else {
+                    showNotification(result.error || 'Failed to update discount', 'error');
+                    loadCars();
+                }
+            } catch (err) {
+                showNotification('Error updating discount', 'error');
+                loadCars();
+            }
+        }
+
+        function addTierRow(daysVal = 5, rateVal = 5) {
             const container = document.getElementById('tierEditor');
             if (!container) return;
             const row = document.createElement('div');
             row.className = 'tier-row';
+
+            const daySet = new Set(TIER_DAY_OPTIONS);
+            if (daysVal !== '') daySet.add(Number(daysVal));
+            const dayOpts = Array.from(daySet).sort((a, b) => a - b).map(d =>
+                `<option value="${d}" ${Number(d) === Number(daysVal) ? 'selected' : ''}>${d} days</option>`
+            ).join('');
+
+            const rateSet = new Set(TIER_RATE_OPTIONS);
+            if (rateVal !== '') rateSet.add(Number(rateVal));
+            const rateOpts = Array.from(rateSet).sort((a, b) => a - b).map(r =>
+                `<option value="${r}" ${Number(r) === Number(rateVal) ? 'selected' : ''}>${r}%</option>`
+            ).join('');
+
             row.innerHTML = `
-                <input type="number" class="tier-days" min="1" step="1" value="${daysVal}" placeholder="5" oninput="updateDiscountPreview()">
-                <span class="tier-label">d →</span>
-                <input type="number" class="tier-rate" min="0" max="100" step="0.5" value="${rateVal}" placeholder="5" oninput="updateDiscountPreview()">
-                <span class="tier-label">%</span>
+                <select class="tier-days admin-tier-select" onchange="updateDiscountPreview()">${dayOpts}</select>
+                <span class="tier-label">→</span>
+                <select class="tier-rate admin-tier-select" onchange="updateDiscountPreview()">${rateOpts}</select>
                 <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove(); updateDiscountPreview();">
                     <i class="fas fa-times"></i>
                 </button>

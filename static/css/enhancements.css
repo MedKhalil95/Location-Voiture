@@ -115,6 +115,43 @@
   gap: 6px;
 }
 
+.admin-tier-select-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 3px 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #166534;
+  direction: ltr;
+}
+
+.admin-tier-select {
+  appearance: auto;
+  border: 1px solid #86efac;
+  background: #ffffff;
+  color: #14532d;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 5px;
+  padding: 3px 6px;
+  cursor: pointer;
+  outline: none;
+}
+
+.admin-tier-select:focus {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
+}
+
+.admin-tier-arrow {
+  color: #15803d;
+  font-size: 0.75rem;
+}
+
 .admin-tiers-inline {
   display: inline-flex;
   flex-wrap: wrap;
@@ -312,6 +349,17 @@ html[dir="rtl"] .floating-whatsapp {
     gap: 8px !important;
   }
 
+  .car-card-actions .admin-tier-select-group {
+    order: -1;
+    width: 100%;
+    justify-content: space-between;
+    padding: 6px 10px;
+  }
+  .car-card-actions .admin-tier-select {
+    flex: 1;
+    min-height: 36px;
+    font-size: 0.85rem;
+  }
   .car-card-actions .admin-tiers-inline {
     order: -1;
     width: 100%;
