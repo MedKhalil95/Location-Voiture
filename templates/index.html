@@ -305,21 +305,27 @@
     <script>
     // Default dates: tomorrow and 2 days after tomorrow
     function setDefaultDates() {
+        const formatDate = (date) => {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        };
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
-        
-        const dayAfterTomorrow = new Date();
-        dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 3);
-        
-        const formatDate = (date) => date.toISOString().split('T')[0];
-        
+
+        const defaultEnd = new Date(tomorrow);
+        defaultEnd.setDate(defaultEnd.getDate() + 2);
+
         const startDateInput = document.getElementById('start_date');
         const endDateInput = document.getElementById('end_date');
-        
+
         if (startDateInput && endDateInput) {
+            startDateInput.min = formatDate(tomorrow);
+            endDateInput.min = formatDate(defaultEnd);
             startDateInput.value = formatDate(tomorrow);
-            endDateInput.value = formatDate(dayAfterTomorrow);
-            
+            endDateInput.value = formatDate(defaultEnd);
+
             updateDateDisplays();
             updateTotalDays();
         }
@@ -478,26 +484,7 @@
         }
     }
     
-    function showFilterInfo() {});
-        
-        const endFormatted = new Date(endDate).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric'
-        });
-        
-        filterStartDate.textContent = startFormatted;
-        filterEndDate.textContent = endFormatted;
-        filterPickupLocation.textContent = pickupLocation;
-        
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
-        
-        filterMessage.textContent = `Showing cars available for ${days} day${days !== 1 ? 's' : ''}`;
-        
-        filterInfo.style.display = 'flex';
-        filterInfo.classList.add('filter-active');
-    }
+    function showFilterInfo() {}
     
     function hideFilterInfo() {}
     
@@ -747,9 +734,16 @@
         endDateInput.min = minDate;
         
         startDateInput.addEventListener('change', function() {
-            endDateInput.min = this.value;
-            if (endDateInput.value && new Date(endDateInput.value) < new Date(this.value)) {
-                endDateInput.value = this.value;
+            if (!this.value) return;
+            const minEnd = new Date(this.value + 'T00:00:00');
+            minEnd.setDate(minEnd.getDate() + 2);
+            const y = minEnd.getFullYear();
+            const m = String(minEnd.getMonth() + 1).padStart(2, '0');
+            const d = String(minEnd.getDate()).padStart(2, '0');
+            const minEndStr = `${y}-${m}-${d}`;
+            endDateInput.min = minEndStr;
+            if (!endDateInput.value || endDateInput.value < minEndStr) {
+                endDateInput.value = minEndStr;
             }
             updateDateDisplays();
             updateTotalDays();
