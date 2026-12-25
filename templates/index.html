@@ -851,6 +851,18 @@
         return groups;
     }
     
+    document.addEventListener('app:langchange', function() {
+        updateDateDisplays();
+        updateTotalDays();
+        const startDate = document.getElementById('start_date')?.value;
+        const endDate = document.getElementById('end_date')?.value;
+        const pickupLocation = document.getElementById('pickup_location')?.value;
+        const containerVisible = document.getElementById('carsContainer')?.style.display !== 'none';
+        if (containerVisible && startDate && endDate && pickupLocation) {
+            updateCarsSubtitle(startDate, endDate, pickupLocation);
+        }
+    });
+
     function handleImageError(img) {
         img.src = '/static/images/default-car.jpg';
     }
