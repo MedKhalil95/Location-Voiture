@@ -405,3 +405,32 @@ html[dir="rtl"] .floating-whatsapp {
     flex-direction: column !important;
   }
 }
+
+/* Admin Cars: reliable cross-device display (PC, Android, iPhone, RTL) */
+.admin-container .table-container {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-container .cars-card-view {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .admin-container .table-container {
+    display: none;
+  }
+  .admin-container .cars-card-view {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+}
+
+/* Keep <select> and form labels clean inside RTL/LTR translation */
+.lang-switcher .lang-btn {
+  min-width: 34px;
+  text-align: center;
+}

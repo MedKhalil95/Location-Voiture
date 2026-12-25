@@ -1,4 +1,4 @@
-/* i18n.js - Flexible EN / FR / AR live translation & RTL switcher */
+/* i18n.js - Flexible EN / FR / AR live translation, template-literal patterns & RTL switcher */
 (function () {
   const STORAGE_KEY = 'app_lang';
   const SUPPORTED = ['en', 'fr', 'ar'];
@@ -117,6 +117,7 @@
   // Exact phrase dictionary for lossless automatic DOM translation across ALL pages
   const PHRASES = {
     // Nav & general
+    'CarRental': { fr: 'LocationAuto', ar: 'كراء السيارات' },
     'Home': { fr: 'Accueil', ar: 'الرئيسية' },
     'Back to Cars': { fr: 'Retour aux voitures', ar: 'العودة إلى السيارات' },
     'Dashboard': { fr: 'Tableau de bord', ar: 'لوحة التحكم' },
@@ -135,10 +136,13 @@
     'Check Status': { fr: 'Vérifier', ar: 'تحقق من الحالة' },
 
     // Home & Search
+    'Select Your Rental Details': { fr: 'Choisissez les détails de location', ar: 'اختر تفاصيل الكراء' },
+    'Choose your rental period and pickup location': { fr: 'Sélectionnez votre période et votre lieu de retrait', ar: 'حدد مدة الكراء ومكان الاستلام' },
     'Start Date': { fr: 'Date de début', ar: 'تاريخ البداية' },
     'End Date': { fr: 'Date de fin', ar: 'تاريخ النهاية' },
     'Pickup Location': { fr: 'Lieu de retrait', ar: 'مكان التسليم' },
     'Pickup Location:': { fr: 'Lieu de retrait :', ar: 'مكان التسليم:' },
+    'Pickup:': { fr: 'Retrait :', ar: 'التسليم:' },
     'Select pickup location': { fr: 'Choisir le lieu de retrait', ar: 'اختر مكان التسليم' },
     'Where would you like to pick up the car?': { fr: 'Où souhaitez-vous récupérer la voiture ?', ar: 'أين تفضل استلام السيارة؟' },
     'Please select a start date': { fr: 'Choisissez une date de début', ar: 'يرجى اختيار تاريخ البداية' },
@@ -235,7 +239,60 @@
     'Rejected': { fr: 'Refusée', ar: 'مرفوضة' },
     'Completed': { fr: 'Terminée', ar: 'مكتملة' },
     'Cancelled': { fr: 'Annulée', ar: 'ملغاة' },
+    'Welcome back': { fr: 'Bon retour', ar: 'مرحباً بعودتك' },
+    'Total Cars': { fr: 'Total voitures', ar: 'إجمالي السيارات' },
+    'Available Cars': { fr: 'Voitures disponibles', ar: 'السيارات المتاحة' },
+    'Pending Requests': { fr: 'Demandes en attente', ar: 'الطلبات المعلقة' },
+    'Approved Rentals': { fr: 'Locations approuvées', ar: 'الحجوزات المقبولة' },
+    'Total Revenue': { fr: 'Revenu total', ar: 'الإيرادات الكلية' },
+    'Monthly Revenue': { fr: 'Revenu mensuel', ar: 'إيرادات الشهر' },
+    'Manage Cars': { fr: 'Gérer les voitures', ar: 'إدارة السيارات' },
+    'Manage Users': { fr: 'Gérer les utilisateurs', ar: 'إدارة المستخدمين' },
+    'View Rentals': { fr: 'Voir les locations', ar: 'عرض الحجوزات' },
+    'User Management': { fr: 'Gestion des utilisateurs', ar: 'إدارة المستخدمين' },
+    'Active Rentals Management': { fr: 'Gestion des locations actives', ar: 'إدارة الحجوزات النشطة' },
+    'Rental Requests Management': { fr: 'Gestion des demandes', ar: 'إدارة طلبات الكراء' },
   };
+
+  // Flexible pattern translators for dynamic strings (Start: ..., End: ..., Cars available from ..., Pickup: ...)
+  const PATTERNS = [
+    {
+      re: /^Start:\s*(.+)$/i,
+      fr: (m) => `Début : ${m[1]}`,
+      ar: (m) => `البداية: ${m[1]}`,
+    },
+    {
+      re: /^End:\s*(.+)$/i,
+      fr: (m) => `Fin : ${m[1]}`,
+      ar: (m) => `النهاية: ${m[1]}`,
+    },
+    {
+      re: /^Cars available from\s+(.+?)\s+to\s+(.+?)\s*•\s*Pickup:\s*(.+)$/i,
+      fr: (m) => `Voitures disponibles du ${m[1]} au ${m[2]} • Retrait : ${m[3]}`,
+      ar: (m) => `السيارات المتاحة من ${m[1]} إلى ${m[2]} • التسليم: ${m[3]}`,
+    },
+    {
+      re: /^Pickup:\s*(.+)$/i,
+      fr: (m) => `Retrait : ${m[1]}`,
+      ar: (m) => `التسليم: ${m[1]}`,
+    },
+    {
+      re: /^Total:\s*(.+)$/i,
+      fr: (m) => `Total : ${m[1]}`,
+      ar: (m) => `المجموع: ${m[1]}`,
+    },
+  ];
+
+  function translatePattern(text, lang) {
+    if (lang === 'en') return null;
+    for (const p of PATTERNS) {
+      const m = text.match(p.re);
+      if (m && typeof p[lang] === 'function') {
+        return p[lang](m);
+      }
+    }
+    return null;
+  }
 
   let isApplying = false;
 
@@ -267,7 +324,7 @@
       const parent = node.parentElement;
       if (!parent) continue;
       const tag = parent.tagName;
-      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || parent.classList.contains('lang-btn')) {
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'OPTION' || tag === 'SELECT' || parent.classList.contains('lang-btn')) {
         continue;
       }
       const raw = node.nodeValue;
@@ -275,7 +332,7 @@
 
       if (!node._i18nOrig) {
         const trimmed = raw.trim();
-        if (PHRASES[trimmed]) {
+        if (PHRASES[trimmed] || translatePattern(trimmed, 'fr') || translatePattern(trimmed, 'ar')) {
           node._i18nOrig = trimmed;
           node._i18nLead = raw.match(/^\s*/)[0];
           node._i18nTrail = raw.match(/\s*$/)[0];
@@ -289,6 +346,9 @@
         node.nodeValue = `${node._i18nLead}${orig}${node._i18nTrail}`;
       } else if (PHRASES[orig] && PHRASES[orig][lang]) {
         node.nodeValue = `${node._i18nLead}${PHRASES[orig][lang]}${node._i18nTrail}`;
+      } else {
+        const pat = translatePattern(orig, lang);
+        if (pat) node.nodeValue = `${node._i18nLead}${pat}${node._i18nTrail}`;
       }
     }
   }
@@ -411,7 +471,7 @@
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  window.i18n = { t, setLanguage, getLang: getSavedLang, translateDOM, TRANSLATIONS };
+  window.i18n = { t, setLanguage, getLang: getSavedLang, translateDOM, TRANSLATIONS, PHRASES, PATTERNS };
   window.CURRENT_LANG = getSavedLang();
 
   document.addEventListener('DOMContentLoaded', () => {
